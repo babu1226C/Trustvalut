@@ -12,12 +12,14 @@
       } catch(e) {}
     })();
   </script>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261208c') }}">
-  <script defer src="{{ url_for('static', filename='js/app.js', v='20261208c') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261208d') }}">
+  <script defer src="{{ url_for('static', filename='js/app.js', v='20261208d') }}"></script>
 </head>
 <body>
+{% set active_page_bg %}{% block page_bg %}images/auth-stage-bg.jpg{% endblock %}{% endset %}
 {% if current_user.is_authenticated %}
 <div class="app-shell">
+  <div class="page-backdrop" style="--page-bg: url('{{ url_for('static', filename=active_page_bg|trim) }}');" aria-hidden="true"></div>
   <aside class="sidebar">
     <a class="brand" href="{{ url_for('main.dashboard') }}"><span class="brand-mark">⬡</span> TrustVault</a>
     <div class="side-label">WORKSPACE</div>
@@ -62,6 +64,7 @@
 </div>
 {% else %}
 <div class="public-shell">
+  <div class="page-backdrop" style="--page-bg: url('{{ url_for('static', filename=active_page_bg|trim) }}');" aria-hidden="true"></div>
   <header class="public-nav">
     <a class="brand" href="{{ url_for('main.home') }}"><span class="brand-mark">⬡</span> TrustVault</a>
     <div>

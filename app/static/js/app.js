@@ -189,6 +189,17 @@ document.addEventListener('DOMContentLoaded', () => {
   modal?.addEventListener('click', e => { if (e.target === modal) closeModal(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && modal && !modal.hidden) closeModal(); });
 
+  // Full-screen workspace/public page backdrop subtle parallax
+  const pageBackdrop = document.querySelector('.page-backdrop');
+  if (pageBackdrop) {
+    window.addEventListener('mousemove', e => {
+      const rx = (e.clientX / window.innerWidth) - 0.5;
+      const ry = (e.clientY / window.innerHeight) - 0.5;
+      pageBackdrop.style.setProperty('--pbg-x', `${(-rx * 18).toFixed(1)}px`);
+      pageBackdrop.style.setProperty('--pbg-y', `${(-ry * 18).toFixed(1)}px`);
+    });
+  }
+
   // Interactive auth background mesh, click pulses & 3D parallax visual
   const bgCanvas = document.getElementById('auth-bg-canvas');
   if (bgCanvas && bgCanvas.getContext) {
