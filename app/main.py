@@ -190,7 +190,10 @@ def view_document(document_id):
         abort(404)
     append_audit(current_user.id, 'VIEW', doc.id, 'Document viewed')
     db.session.commit()
-    return send_file(path, mimetype=doc.mime_type, as_attachment=False, download_name=doc.original_name, conditional=True)
+    response = send_file(path, mimetype=doc.mime_type, as_attachment=False, download_name=doc.original_name, conditional=True)
+    response.headers['X-Frame-Options'] = 'SAMEORIGIN'
+    response.headers['Content-Security-Policy'] = "frame-ancestors 'self'"
+    return response
 
 
 @bp.get('/documents/<int:document_id>/download')
