@@ -19,7 +19,7 @@ def _hash_reset_token(raw_token: str) -> str:
 
 
 def _send_reset_email(recipient: str, reset_url: str) -> None:
-    """Send password reset email if SMTP is configured; otherwise log link locally."""
+    """Send password reset email via SMTP if configured; otherwise log link locally."""
     mail_server = os.getenv('MAIL_SERVER', '').strip()
     if not mail_server:
         current_app.logger.info('TrustVault password reset link for %s: %s', recipient, reset_url)
@@ -30,6 +30,7 @@ def _send_reset_email(recipient: str, reset_url: str) -> None:
     mail_pass = os.getenv('MAIL_PASSWORD', '').strip()
     mail_from = os.getenv('MAIL_FROM', mail_user or 'no-reply@trustvault.local')
     use_tls = os.getenv('MAIL_USE_TLS', 'true').lower() == 'true'
+    use_ssl = os.getenv('MAIL_USE_SSL', 'false').lower() == 'true'
 
     msg = EmailMessage()
     msg['Subject'] = 'Reset your TrustVault password'
@@ -40,14 +41,47 @@ def _send_reset_email(recipient: str, reset_url: str) -> None:
         f'Open this link within 30 minutes to choose a new password:\n{reset_url}\n\n'
         f'If you did not request this, you can safely ignore this email.'
     )
+    msg.add_alternative(
+        f"""
+        <div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#f6f8fc;color:#15213c;">
+          <div style="background:#ffffff;border:1px solid #e8edf5;border-radius:14px;padding:28px;">
+            <h2 style="margin:0 0 12px;color:#142348;">Reset your TrustVault password</h2>
+            <p style="margin:0 0 18px;line-height:1.6;color:#50607b;">
+              We received a request to reset the password for your TrustVault account.
+              Click the button below within <strong>30 minutes</strong> to set a new password.
+            </p>
+            <p style="margin:0 0 20px;">
+              <a href="{reset_url}" style="display:inline-block;padding:12px 22px;background:#2459e8;color:#ffffff;text-decoration:none;border-radius:9px;font-weight:700;">
+                Reset password
+              </a>
+            </p>
+            <p style="margin:0 0 8px;font-size:12px;color:#77839a;">
+              Or copy and paste this link into your browser:<br>
+              <a href="{reset_url}" style="color:#2459e8;word-break:break-all;">{reset_url}</a>
+            </p>
+            <hr style="border:0;border-top:1px solid #eef1f6;margin:18px 0;">
+            <p style="margin:0;font-size:12px;color:#9aa5b6;">
+              If you did not request a password reset, you can safely ignore this email.
+            </p>
+          </div>
+        </div>
+        """,
+        subtype='html',
+    )
 
     try:
-        with smtplib.SMTP(mail_server, mail_port, timeout=10) as smtp:
-            if use_tls:
-                smtp.starttls()
-            if mail_user and mail_pass:
-                smtp.login(mail_user, mail_pass)
-            smtp.send_message(msg)
+        if use_ssl:
+            with smtplib.SMTP_SSL(mail_server, mail_port, timeout=10) as smtp:
+                if mail_user and mail_pass:
+                    smtp.login(mail_user, mail_pass)
+                smtp.send_message(msg)
+        else:
+            with smtplib.SMTP(mail_server, mail_port, timeout=10) as smtp:
+                if use_tls:
+                    smtp.starttls()
+                if mail_user and mail_pass:
+                    smtp.login(mail_user, mail_pass)
+                smtp.send_message(msg)
     except Exception as exc:
         current_app.logger.warning('Failed to send reset email to %s: %s', recipient, exc)
 
@@ -111,8 +145,6 @@ def forgot_password():
         return redirect(url_for('main.dashboard'))
     submitted = False
     submitted_email = ''
-    dev_reset_url = None
-    smtp_configured = bool(os.getenv('MAIL_SERVER', '').strip())
     if request.method == 'POST':
         email = request.form.get('email', '').strip().lower()
         if not email or '@' not in email:
@@ -135,15 +167,11 @@ def forgot_password():
                 db.session.commit()
                 reset_url = url_for('auth.reset_password', token=raw_token, _external=True)
                 _send_reset_email(user.email, reset_url)
-                if not smtp_configured:
-                    dev_reset_url = reset_url
             flash('If an account with that email exists, password reset instructions have been sent.', 'success')
     return render_template(
         'forgot_password.html',
         submitted=submitted,
         submitted_email=submitted_email,
-        dev_reset_url=dev_reset_url,
-        smtp_configured=smtp_configured,
     )
 
 
