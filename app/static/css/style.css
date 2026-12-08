@@ -112,4 +112,11 @@
 [data-theme="dark"] .dev-mail-body{border-top-color:#1f3154}
 @media(max-width:760px){.auth-stage{padding:20px 14px 36px;min-height:auto}.auth-float-badges{top:14px;left:14px;right:14px}.vault-pill{padding:5px 9px;font-size:10px}}
 
+/* Cohesive 3D glassmorphic page illustrations */
+.security-panel img,.upload-aside img,.share-art img,.page-art-strip img,.heading-art,.audit-seal-img{border-radius:14px;object-fit:cover;border:1px solid rgba(116,178,255,.22);box-shadow:0 14px 34px rgba(8,18,45,.18);background:#09132b}
+.share-art img,.upload-aside img{width:100%;aspect-ratio:16/9;display:block}
+.page-art-strip img{width:128px;height:72px;flex-shrink:0}
+.heading-art{width:144px;height:81px;flex-shrink:0}
+.audit-seal-img{width:112px;height:64px;flex-shrink:0}
+
 

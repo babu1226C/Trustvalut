@@ -12,8 +12,8 @@
       } catch(e) {}
     })();
   </script>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261208b') }}">
-  <script defer src="{{ url_for('static', filename='js/app.js', v='20261208b') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261208c') }}">
+  <script defer src="{{ url_for('static', filename='js/app.js', v='20261208c') }}"></script>
 </head>
 <body>
 {% if current_user.is_authenticated %}
@@ -25,6 +25,7 @@
       <a class="{{ 'active' if request.endpoint == 'main.dashboard' else '' }}" href="{{ url_for('main.dashboard') }}"><span>⌂</span> Dashboard</a>
       <a class="{{ 'active' if request.endpoint in ['main.documents','main.upload'] else '' }}" href="{{ url_for('main.documents') }}"><span>▤</span> My Documents</a>
       <a class="{{ 'active' if request.endpoint == 'main.shared' else '' }}" href="{{ url_for('main.shared') }}"><span>♧</span> Shared With Me</a>
+      <a class="{{ 'active' if request.endpoint in ['main.manage_access', 'main.share'] else '' }}" href="{{ url_for('main.manage_access') }}"><span>⚿</span> Manage Access</a>
       <a class="{{ 'active' if request.endpoint == 'main.audit' else '' }}" href="{{ url_for('main.audit') }}"><span>◷</span> Audit Trail</a>
       <a class="{{ 'active' if request.endpoint == 'main.profile' else '' }}" href="{{ url_for('main.profile') }}"><span>◎</span> Profile</a>
     </nav>

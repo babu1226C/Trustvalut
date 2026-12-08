@@ -114,6 +114,64 @@ EXPIRY_DELTAS = {
 }
 
 
+def _grant_document_access(doc, email, level, expires_in):
+    """Validate and apply a view/download share permission for a document."""
+    recipient = User.query.filter_by(email=email).first()
+    if not recipient or recipient.id == doc.owner_id or recipient.role == 'admin':
+        flash('Choose a valid registered user.', 'error')
+        return False
+    if level not in {'view', 'download'}:
+        flash('Choose a valid permission level.', 'error')
+        return False
+    if expires_in not in EXPIRY_DELTAS:
+        flash('Choose a valid expiration window.', 'error')
+        return False
+    delta, expiry_label = EXPIRY_DELTAS[expires_in]
+    expires_at = (utcnow() + delta) if delta else None
+    permission = Permission.query.filter_by(document_id=doc.id, user_id=recipient.id).first()
+    if permission:
+        permission.level = level
+        permission.revoked = False
+        permission.revoked_at = None
+        permission.expires_at = expires_at
+        permission.created_at = utcnow()
+    else:
+        db.session.add(Permission(document_id=doc.id, user_id=recipient.id, level=level, expires_at=expires_at))
+    append_audit(current_user.id, 'SHARE', doc.id, f'Shared with {recipient.email} ({level}, {expiry_label})')
+    db.session.commit()
+    flash(f'{doc.original_name} shared with {recipient.name}.', 'success')
+    return True
+
+
+@bp.route('/access', methods=['GET', 'POST'])
+@login_required
+def manage_access():
+    if is_admin():
+        docs = Document.query.filter_by(is_deleted=False).order_by(Document.created_at.desc()).all()
+    else:
+        docs = Document.query.filter_by(owner_id=current_user.id, is_deleted=False).order_by(Document.created_at.desc()).all()
+    users = User.query.filter(User.id != current_user.id, User.role != 'admin').order_by(User.name.asc()).all()
+    if request.method == 'POST':
+        doc_id = request.form.get('document_id', type=int)
+        doc = db.session.get(Document, doc_id) if doc_id else None
+        if not doc or doc.is_deleted:
+            flash('Choose a valid document.', 'error')
+        elif not can_manage(doc):
+            abort(403)
+        else:
+            email = request.form.get('email', '').strip().lower()
+            level = request.form.get('level', '')
+            expires_in = request.form.get('expires_in', 'never')
+            if _grant_document_access(doc, email, level, expires_in):
+                return redirect(url_for('main.manage_access'))
+    doc_ids = [d.id for d in docs]
+    permissions = (
+        Permission.query.filter(Permission.document_id.in_(doc_ids)).order_by(Permission.created_at.desc()).all()
+        if doc_ids else []
+    )
+    return render_template('access.html', docs=docs, users=users, permissions=permissions)
+
+
 @bp.route('/documents/<int:document_id>/share', methods=['GET', 'POST'])
 @login_required
 def share(document_id):
@@ -127,28 +185,7 @@ def share(document_id):
         email = request.form.get('email', '').strip().lower()
         level = request.form.get('level', '')
         expires_in = request.form.get('expires_in', 'never')
-        recipient = User.query.filter_by(email=email).first()
-        if not recipient or recipient.id == doc.owner_id or recipient.role == 'admin':
-            flash('Choose a valid registered user.', 'error')
-        elif level not in {'view', 'download'}:
-            flash('Choose a valid permission level.', 'error')
-        elif expires_in not in EXPIRY_DELTAS:
-            flash('Choose a valid expiration window.', 'error')
-        else:
-            delta, expiry_label = EXPIRY_DELTAS[expires_in]
-            expires_at = (utcnow() + delta) if delta else None
-            permission = Permission.query.filter_by(document_id=doc.id, user_id=recipient.id).first()
-            if permission:
-                permission.level = level
-                permission.revoked = False
-                permission.revoked_at = None
-                permission.expires_at = expires_at
-                permission.created_at = utcnow()
-            else:
-                db.session.add(Permission(document_id=doc.id, user_id=recipient.id, level=level, expires_at=expires_at))
-            append_audit(current_user.id, 'SHARE', doc.id, f'Shared with {recipient.email} ({level}, {expiry_label})')
-            db.session.commit()
-            flash(f'{doc.original_name} shared with {recipient.name}.', 'success')
+        if _grant_document_access(doc, email, level, expires_in):
             return redirect(url_for('main.share', document_id=doc.id))
     permissions = Permission.query.filter_by(document_id=doc.id).order_by(Permission.created_at.desc()).all()
     return render_template('share.html', doc=doc, users=users, permissions=permissions)
@@ -171,6 +208,8 @@ def revoke(document_id, user_id):
         append_audit(current_user.id, 'REVOKE', doc.id, f'Revoked access for {permission.user.email}')
         db.session.commit()
         flash('Access revoked. All future requests will be checked against this updated permission.', 'success')
+    if request.form.get('next') == 'access':
+        return redirect(url_for('main.manage_access'))
     return redirect(url_for('main.share', document_id=doc.id))
 
 
