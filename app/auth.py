@@ -27,7 +27,7 @@ def _send_reset_email(recipient: str, reset_url: str) -> None:
 
     mail_port = int(os.getenv('MAIL_PORT', '587'))
     mail_user = os.getenv('MAIL_USERNAME', '').strip()
-    mail_pass = os.getenv('MAIL_PASSWORD', '').strip()
+    mail_pass = os.getenv('MAIL_PASSWORD', '').replace(' ', '').strip()
     mail_from = os.getenv('MAIL_FROM', mail_user or 'no-reply@trustvault.local')
     use_tls = os.getenv('MAIL_USE_TLS', 'true').lower() == 'true'
     use_ssl = os.getenv('MAIL_USE_SSL', 'false').lower() == 'true'
