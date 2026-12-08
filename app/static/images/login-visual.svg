@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750" fill="none">
+  <defs>
+    <linearGradient id="bgDeep" x1="0" y1="0" x2="600" y2="750" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#070E22"/>
+      <stop offset="48%" stop-color="#0F2357"/>
+      <stop offset="100%" stop-color="#1944B3"/>
+    </linearGradient>
+    <radialGradient id="glowCenter" cx="0.5" cy="0.44" r="0.52">
+      <stop offset="0%" stop-color="#3F8CFF" stop-opacity="0.65"/>
+      <stop offset="55%" stop-color="#2057D5" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#0A173B" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowMint" cx="0.72" cy="0.28" r="0.38">
+      <stop offset="0%" stop-color="#28D19C" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#28D19C" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hexOuter" x1="160" y1="180" x2="440" y2="470" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#76AEFF" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="shieldFill" x1="220" y1="210" x2="380" y2="440" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F2F7FF"/>
+      <stop offset="55%" stop-color="#C8DEFF"/>
+      <stop offset="100%" stop-color="#8CB8FF"/>
+    </linearGradient>
+    <linearGradient id="streamLine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#60A5FA" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#60A5FA" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#28D19C" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="techGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#8FB8FF" stroke-opacity="0.08" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <!-- Base & Aurora -->
+  <rect width="600" height="750" fill="url(#bgDeep)"/>
+  <rect width="600" height="750" fill="url(#techGrid)"/>
+  <rect width="600" height="750" fill="url(#glowCenter)"/>
+  <rect width="600" height="750" fill="url(#glowMint)"/>
+
+  <!-- Encrypted Data Streams -->
+  <path d="M-20 210 Q150 170 300 325 T620 430" stroke="url(#streamLine)" stroke-width="2" fill="none"/>
+  <path d="M-20 470 Q170 420 300 325 T620 190" stroke="url(#streamLine)" stroke-width="1.6" fill="none"/>
+
+  <!-- Orbital Rings -->
+  <circle cx="300" cy="325" r="228" stroke="#75ACFF" stroke-opacity="0.14" stroke-width="1.2"/>
+  <circle cx="300" cy="325" r="182" stroke="#75ACFF" stroke-opacity="0.24" stroke-width="1.5" stroke-dasharray="6 10"/>
+  <circle cx="300" cy="325" r="136" stroke="#28D19C" stroke-opacity="0.34" stroke-width="1.5"/>
+
+  <!-- Glassmorphic Hexagonal Vault Frame -->
+  <path d="M300 148 L452 236 V414 L300 502 L148 414 V236 Z" fill="url(#hexOuter)" stroke="#FFFFFF" stroke-opacity="0.26" stroke-width="1.5"/>
+  <path d="M300 172 L431 248 V402 L300 478 L169 402 V248 Z" fill="#0B193D" fill-opacity="0.45" stroke="#7CB2FF" stroke-opacity="0.28" stroke-width="1"/>
+
+  <!-- Central TrustVault Shield & Lock Core -->
+  <path d="M300 215 L384 252 V324 C384 378 347 422 300 440 C253 422 216 378 216 324 V252 L300 215 Z" fill="url(#shieldFill)"/>
+  <path d="M272 308 V288 C272 272.5 284.5 260 300 260 C315.5 260 328 272.5 328 288 V308" stroke="#1843B5" stroke-width="11" stroke-linecap="round"/>
+  <rect x="258" y="305" width="84" height="68" rx="14" fill="#1843B5"/>
+  <circle cx="300" cy="334" r="8.5" fill="#E8F1FF"/>
+  <rect x="296.5" y="338" width="7" height="16" rx="3.5" fill="#E8F1FF"/>
+
+  <!-- Orbiting Nodes -->
+  <circle cx="148" cy="236" r="6" fill="#60A5FA"/>
+  <circle cx="452" cy="236" r="6" fill="#28D19C"/>
+  <circle cx="452" cy="414" r="5" fill="#A78BFA"/>
+  <circle cx="148" cy="414" r="5" fill="#60A5FA"/>
+
+  <!-- Verified Badge -->
+  <circle cx="420" cy="202" r="22" fill="#18A77A" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="2.5"/>
+  <path d="M411 202 L417.5 208.5 L430 195.5" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Ambient Particles -->
+  <circle cx="92" cy="145" r="3.5" fill="#93C5FD" opacity="0.65"/>
+  <circle cx="515" cy="150" r="4.5" fill="#28D19C" opacity="0.55"/>
+  <circle cx="508" cy="525" r="4" fill="#A78BFA" opacity="0.5"/>
+  <circle cx="105" cy="540" r="3" fill="#FFFFFF" opacity="0.4"/>
+</svg>

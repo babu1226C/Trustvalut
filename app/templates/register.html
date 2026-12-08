@@ -1,0 +1,56 @@
+{% extends 'base.html' %}{% block title %}Create account — TrustVault{% endblock %}
+{% block public_content %}
+<div class="auth-stage">
+  <div class="auth-stage-bg" aria-hidden="true"></div>
+  <canvas class="auth-bg-canvas" id="auth-bg-canvas" aria-hidden="true"></canvas>
+  <div class="auth-aurora auth-aurora-1" aria-hidden="true"></div>
+  <div class="auth-aurora auth-aurora-2" aria-hidden="true"></div>
+  <section class="auth-layout">
+    <div class="auth-image auth-visual-interactive" data-parallax-panel>
+      <img class="auth-bg-art" src="{{ url_for('static', filename='images/vault-panel-bg.jpg', v='20261208b') }}" alt="Interactive TrustVault security vault illustration">
+      <div class="auth-spotlight" aria-hidden="true"></div>
+      <div class="auth-float-badges" data-parallax-layer="18">
+        <button type="button" class="vault-pill active" data-vault-status="Private by default — only you see your uploads">
+          <span class="vault-dot"></span> Private Vault
+        </button>
+        <button type="button" class="vault-pill" data-vault-status="Granular view &amp; download sharing with expiry">
+          <span class="vault-dot mint"></span> Expiring Shares
+        </button>
+        <button type="button" class="vault-pill" data-vault-status="Instant permission revocation enforced server-side">
+          <span class="vault-dot violet"></span> Instant Revoke
+        </button>
+      </div>
+      <div class="auth-image-caption" data-parallax-layer="10">
+        <b>Make sharing safer.</b>
+        <span id="vault-status-text">Private by default — only you see your uploads</span>
+      </div>
+    </div>
+    <div class="auth-panel">
+      <div class="auth-heading">
+        <div class="brand brand-center"><span class="brand-mark">⬡</span> TrustVault</div>
+        <h1>Create your account</h1>
+        <p>Set up your secure document workspace.</p>
+      </div>
+      <form method="post" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Full name
+          <input type="text" name="name" placeholder="Your name" maxlength="100" required autocomplete="name">
+        </label>
+        <label>Email address
+          <input type="email" name="email" placeholder="you@company.com" required autocomplete="email">
+        </label>
+        <label>Password
+          <div class="pw-wrap">
+            <input type="password" name="password" placeholder="At least 10 characters" minlength="10" required autocomplete="new-password" data-pw-strength="reg-strength">
+            <button type="button" class="pw-toggle" aria-label="Show password">Show</button>
+          </div>
+          <div class="pw-meter" id="reg-strength"><div class="pw-meter-bar"><span></span></div><small>Use 10+ characters with letters, numbers &amp; symbols</small></div>
+        </label>
+        <button class="btn btn-primary btn-full" type="submit">Create account <span>→</span></button>
+      </form>
+      <p class="auth-switch">Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+      <div class="auth-footnote">Your password is securely hashed. Never shared in plain text.</div>
+    </div>
+  </section>
+</div>
+{% endblock %}

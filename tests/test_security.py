@@ -1,0 +1,216 @@
+from app import db
+from app.models import Document, Permission, AuditLog
+from app.audit import verify_audit_chain
+
+
+def create_owner_document(client, helpers):
+    helpers['login'](client, 'owner@example.test', 'OwnerPassword123!')
+    helpers['upload_file'](client)
+    with client.application.app_context():
+        return Document.query.filter_by(original_name='secret.txt').first().id
+
+
+def share_with(document_id, user_id, level='view'):
+    with db.session.begin():
+        db.session.add(Permission(document_id=document_id, user_id=user_id, level=level))
+
+
+def test_private_document_is_denied_to_other_user(client, helpers):
+    doc_id = create_owner_document(client, helpers)
+    client.post('/logout')
+    helpers['login'](client, 'stranger@example.test', 'StrangerPassword123!')
+    response = client.get(f'/documents/{doc_id}/view')
+    assert response.status_code == 403
+
+
+def test_view_permission_cannot_download(client, helpers):
+    doc_id = create_owner_document(client, helpers)
+    with client.application.app_context():
+        from app.models import User
+        viewer = User.query.filter_by(email='viewer@example.test').first()
+        db.session.add(Permission(document_id=doc_id, user_id=viewer.id, level='view'))
+        db.session.commit()
+    client.post('/logout')
+    helpers['login'](client, 'viewer@example.test', 'ViewerPassword123!')
+    assert client.get(f'/documents/{doc_id}/view').status_code == 200
+    assert client.get(f'/documents/{doc_id}/download').status_code == 403
+
+
+def test_download_permission_allows_download(client, helpers):
+    doc_id = create_owner_document(client, helpers)
+    with client.application.app_context():
+        from app.models import User
+        viewer = User.query.filter_by(email='viewer@example.test').first()
+        db.session.add(Permission(document_id=doc_id, user_id=viewer.id, level='download'))
+        db.session.commit()
+    client.post('/logout')
+    helpers['login'](client, 'viewer@example.test', 'ViewerPassword123!')
+    response = client.get(f'/documents/{doc_id}/download')
+    assert response.status_code == 200
+    assert response.headers.get('Content-Disposition', '').startswith('attachment')
+
+
+def test_revocation_blocks_old_view_and_download_routes(client, helpers):
+    doc_id = create_owner_document(client, helpers)
+    with client.application.app_context():
+        from app.models import User
+        viewer = User.query.filter_by(email='viewer@example.test').first()
+        db.session.add(Permission(document_id=doc_id, user_id=viewer.id, level='download'))
+        db.session.commit()
+        viewer_id = viewer.id
+    client.post('/logout')
+    helpers['login'](client, 'viewer@example.test', 'ViewerPassword123!')
+    assert client.get(f'/documents/{doc_id}/view').status_code == 200
+    client.post('/logout')
+    helpers['login'](client, 'owner@example.test', 'OwnerPassword123!')
+    revoke = client.post(f'/documents/{doc_id}/revoke/{viewer_id}', follow_redirects=True)
+    assert revoke.status_code == 200
+    client.post('/logout')
+    helpers['login'](client, 'viewer@example.test', 'ViewerPassword123!')
+    assert client.get(f'/documents/{doc_id}/view').status_code == 403
+    assert client.get(f'/documents/{doc_id}/download').status_code == 403
+
+
+def test_non_owner_cannot_share_revoke_or_delete(client, helpers):
+    doc_id = create_owner_document(client, helpers)
+    client.post('/logout')
+    helpers['login'](client, 'viewer@example.test', 'ViewerPassword123!')
+    assert client.get(f'/documents/{doc_id}/share').status_code == 403
+    assert client.post(f'/documents/{doc_id}/revoke/3').status_code == 403
+    assert client.post(f'/documents/{doc_id}/delete').status_code == 403
+
+
+def test_audit_chain_verifies_and_database_rejects_mutation(client, helpers):
+    create_owner_document(client, helpers)
+    with client.application.app_context():
+        assert verify_audit_chain() is True
+        row = AuditLog.query.first()
+        row.details = 'tampered'
+        try:
+            db.session.commit()
+            assert False, 'Database trigger should reject audit mutation'
+        except Exception:
+            db.session.rollback()
+        assert verify_audit_chain() is True
+
+
+def test_expired_share_is_denied_and_hidden(client, helpers):
+    from datetime import datetime, timedelta, timezone
+    doc_id = create_owner_document(client, helpers)
+    with client.application.app_context():
+        from app.models import User
+        viewer = User.query.filter_by(email='viewer@example.test').first()
+        db.session.add(Permission(
+            document_id=doc_id,
+            user_id=viewer.id,
+            level='download',
+            expires_at=datetime.now(timezone.utc) - timedelta(minutes=5),
+        ))
+        db.session.commit()
+    client.post('/logout')
+    helpers['login'](client, 'viewer@example.test', 'ViewerPassword123!')
+    assert client.get(f'/documents/{doc_id}/view').status_code == 403
+    assert client.get(f'/documents/{doc_id}/download').status_code == 403
+    shared_page = client.get('/shared')
+    assert shared_page.status_code == 200
+    assert b'secret.txt' not in shared_page.data
+
+
+def test_audit_export_csv_and_profile_update(client, helpers):
+    create_owner_document(client, helpers)
+    export = client.get('/audit/export')
+    assert export.status_code == 200
+    assert 'text/csv' in export.content_type
+    assert b'UPLOAD' in export.data
+
+    res = client.post('/profile', data={'form_type': 'profile', 'name': 'Owner Updated'}, follow_redirects=True)
+    assert res.status_code == 200
+    assert b'Owner Updated' in res.data
+
+    bad_pw = client.post('/profile', data={
+        'form_type': 'password',
+        'current_password': 'WrongPassword123!',
+        'new_password': 'NewOwnerPassword123!',
+        'confirm_password': 'NewOwnerPassword123!',
+    }, follow_redirects=True)
+    assert b'Current password is incorrect.' in bad_pw.data
+
+    good_pw = client.post('/profile', data={
+        'form_type': 'password',
+        'current_password': 'OwnerPassword123!',
+        'new_password': 'NewOwnerPassword123!',
+        'confirm_password': 'NewOwnerPassword123!',
+    }, follow_redirects=True)
+    assert b'Password updated successfully.' in good_pw.data
+    with client.application.app_context():
+        assert verify_audit_chain() is True
+
+
+def test_forgot_and_reset_password_flow(client, helpers):
+    # Login page includes Forgot password link and interactive visual elements
+    login_page = client.get('/login')
+    assert login_page.status_code == 200
+    assert b'/forgot-password' in login_page.data
+    assert b'auth-bg-canvas' in login_page.data
+
+    # Unknown email returns same generic message without creating a token
+    unknown_res = client.post('/forgot-password', data={'email': 'nobody@example.test'}, follow_redirects=True)
+    assert unknown_res.status_code == 200
+    assert b'If an account with that email exists' in unknown_res.data
+
+    # Create a known user reset token directly via helper/route check
+    from datetime import datetime, timedelta, timezone
+    from app.models import User, PasswordResetToken
+    from app.auth import _hash_reset_token
+
+    res = client.post('/forgot-password', data={'email': 'owner@example.test'}, follow_redirects=True)
+    assert res.status_code == 200
+    assert b'If an account with that email exists' in res.data
+
+    with client.application.app_context():
+        owner = User.query.filter_by(email='owner@example.test').first()
+        tokens = PasswordResetToken.query.filter_by(user_id=owner.id, used_at=None).all()
+        assert len(tokens) == 1
+
+        # Replace with a known raw token to test the reset endpoint end-to-end
+        raw_token = 'test-reset-token-123456'
+        tokens[0].token_hash = _hash_reset_token(raw_token)
+        db.session.commit()
+
+    # Invalid token shows expired/invalid state
+    bad_token_res = client.get('/reset-password/wrong-token')
+    assert bad_token_res.status_code == 200
+    assert b'Link expired or already used' in bad_token_res.data
+
+    # Valid token renders form
+    form_res = client.get('/reset-password/test-reset-token-123456')
+    assert form_res.status_code == 200
+    assert b'Set a new password' in form_res.data
+
+    # Mismatched passwords are rejected
+    mismatch = client.post('/reset-password/test-reset-token-123456', data={
+        'password': 'ResetPassword123!',
+        'confirm_password': 'DifferentPassword123!',
+    }, follow_redirects=True)
+    assert b'Passwords do not match.' in mismatch.data
+
+    # Valid reset updates password, marks token used, and logs audit event
+    success = client.post('/reset-password/test-reset-token-123456', data={
+        'password': 'ResetPassword123!',
+        'confirm_password': 'ResetPassword123!',
+    }, follow_redirects=True)
+    assert success.status_code == 200
+    assert b'Your password has been reset.' in success.data
+
+    # Token cannot be reused
+    reuse = client.get('/reset-password/test-reset-token-123456')
+    assert b'Link expired or already used' in reuse.data
+
+    # New password works for login and old password fails
+    bad_login = helpers['login'](client, 'owner@example.test', 'OwnerPassword123!')
+    assert b'Email or password is incorrect.' in bad_login.data
+    good_login = helpers['login'](client, 'owner@example.test', 'ResetPassword123!')
+    assert b'Welcome back.' in good_login.data
+
+    with client.application.app_context():
+        assert verify_audit_chain() is True

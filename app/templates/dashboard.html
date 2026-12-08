@@ -1,0 +1,55 @@
+{% extends 'base.html' %}{% block title %}Dashboard — TrustVault{% endblock %}{% block crumb %}Dashboard{% endblock %}{% block content %}
+<div class="page-heading">
+  <div>
+    <div class="eyebrow">YOUR SECURE WORKSPACE</div>
+    <h1>Good to see you, {{ current_user.name.split()[0] }}.</h1>
+    <p>Here’s what’s happening with your documents today.</p>
+  </div>
+  <a class="btn btn-primary" href="{{ url_for('main.upload') }}">＋ Upload document</a>
+</div>
+<div class="stat-grid">
+  <div class="stat-card"><div class="stat-icon blue">▤</div><div><small>My documents</small><strong>{{ owned }}</strong><span>{{ active_shares }} active share(s) granted</span></div></div>
+  <div class="stat-card"><div class="stat-icon mint">♧</div><div><small>Shared with me</small><strong>{{ shared }}</strong><span>Active permissions</span></div></div>
+  <div class="stat-card"><div class="stat-icon violet">⌁</div><div><small>Security status</small><strong class="status-word">Protected</strong><span>Server-side checks active</span></div></div>
+</div>
+<div class="content-grid">
+  <section class="panel">
+    <div class="panel-heading"><div><h2>Recently uploaded</h2><p>Your latest private documents</p></div><a class="text-link" href="{{ url_for('main.documents') }}">View all →</a></div>
+    {% if recent %}
+    <div class="doc-list">
+      {% for doc in recent %}
+      <div class="doc-row">
+        <div class="file-icon">{{ doc.original_name.rsplit('.',1)[-1][:3]|upper }}</div>
+        <div class="doc-info"><b>{{ doc.original_name }}</b><small>Uploaded {{ doc.created_at.strftime('%d %b %Y') }} · {{ (doc.size_bytes / 1024)|round(1) }} KB</small></div>
+        <button type="button" class="btn btn-outline btn-xs" data-preview-url="{{ url_for('main.view_document', document_id=doc.id) }}" data-preview-name="{{ doc.original_name }}">Preview</button>
+        <a class="icon-link" href="{{ url_for('main.share', document_id=doc.id) }}" title="Manage sharing">•••</a>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state"><div class="empty-icon">▤</div><b>No documents yet</b><p>Upload your first file. It will be private by default.</p><a class="btn btn-primary btn-small" href="{{ url_for('main.upload') }}">Upload a document</a></div>
+    {% endif %}
+  </section>
+  <section class="panel security-panel">
+    <img src="{{ url_for('static', filename='images/dashboard-preview.svg') }}" alt="TrustVault document dashboard illustration">
+    <div class="security-panel-copy">
+      <div class="eyebrow">SECURITY BY DESIGN</div>
+      <h2>Your files.<br>Always in control.</h2>
+      <p>Access is checked on the server for every document request. Revoked or expired permissions stop working immediately.</p>
+      <a class="text-link" href="{{ url_for('main.audit') }}">Review audit trail →</a>
+    </div>
+  </section>
+</div>
+<div class="panel activity-panel">
+  <div class="panel-heading"><div><h2>Recent activity</h2><p>Your latest security events</p></div><a class="text-link" href="{{ url_for('main.audit') }}">Full audit trail →</a></div>
+  {% if recent_events %}
+  <div class="activity-list">
+    {% for event in recent_events %}
+    <div class="activity-row"><span class="activity-dot"></span><div><b>{{ event.action.replace('_',' ')|title }}</b><small>{{ event.details }}</small></div><time>{{ event.timestamp.strftime('%d %b, %H:%M') }}</time></div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted">Your security activity will appear here.</p>
+  {% endif %}
+</div>
+{% endblock %}

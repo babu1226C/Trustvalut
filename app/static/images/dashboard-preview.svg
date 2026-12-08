@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <linearGradient id="dashBg" x1="0" y1="0" x2="800" y2="450" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ECF2FF"/>
+      <stop offset="100%" stop-color="#E5F7F0"/>
+    </linearGradient>
+    <linearGradient id="folderGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3978FF"/>
+      <stop offset="100%" stop-color="#1E46B8"/>
+    </linearGradient>
+    <filter id="dashShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#183A8A" flood-opacity="0.14"/>
+    </filter>
+  </defs>
+  <rect width="800" height="450" fill="url(#dashBg)"/>
+  <circle cx="180" cy="110" r="140" fill="#3978FF" opacity="0.08"/>
+  <circle cx="640" cy="340" r="160" fill="#18A77A" opacity="0.09"/>
+  <!-- Back folder -->
+  <g filter="url(#dashShadow)">
+    <path d="M180 120H320L352 152H560C577.7 152 592 166.3 592 184V330C592 347.7 577.7 362 560 362H180C162.3 362 148 347.7 148 330V152C148 134.3 162.3 120 180 120Z" fill="#FFFFFF" opacity="0.9"/>
+    <path d="M210 156H350L382 186H620C637.7 186 652 200.3 652 218V354C652 371.7 637.7 386 620 386H210C192.3 386 178 371.7 178 354V188C178 170.3 192.3 156 210 156Z" fill="url(#folderGrad)"/>
+    <!-- Glowing inner document cards -->
+    <rect x="235" y="218" width="210" height="18" rx="9" fill="#FFFFFF" opacity="0.35"/>
+    <rect x="235" y="252" width="150" height="14" rx="7" fill="#FFFFFF" opacity="0.22"/>
+    <rect x="235" y="280" width="180" height="14" rx="7" fill="#FFFFFF" opacity="0.22"/>
+  </g>
+  <!-- Mint Shield Badge -->
+  <g filter="url(#dashShadow)">
+    <path d="M565 186L635 212V270C635 316 604 352 565 369C526 352 495 316 495 270V212L565 186Z" fill="#18A77A" stroke="#FFFFFF" stroke-width="5"/>
+    <path d="M542 276L558 292L590 260" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

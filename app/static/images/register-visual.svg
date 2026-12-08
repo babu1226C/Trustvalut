@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750" fill="none">
+  <defs>
+    <linearGradient id="regBg" x1="0" y1="0" x2="600" y2="750" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0E1A38"/>
+      <stop offset="50%" stop-color="#193A8A"/>
+      <stop offset="100%" stop-color="#187E7A"/>
+    </linearGradient>
+    <linearGradient id="layerGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="prism" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38E2AC"/>
+      <stop offset="100%" stop-color="#199B72"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="750" fill="url(#regBg)"/>
+  <circle cx="300" cy="340" r="210" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="1.5"/>
+  <circle cx="300" cy="340" r="145" stroke="#38E2AC" stroke-opacity="0.28" stroke-width="1.5" stroke-dasharray="6 8"/>
+  <!-- Stacked isometric glass layers -->
+  <rect x="145" y="295" width="310" height="190" rx="28" transform="rotate(-8 300 390)" fill="url(#layerGrad)" stroke="#FFFFFF" stroke-opacity="0.22"/>
+  <rect x="145" y="245" width="310" height="190" rx="28" transform="rotate(-2 300 340)" fill="url(#layerGrad)" stroke="#FFFFFF" stroke-opacity="0.32"/>
+  <rect x="145" y="195" width="310" height="190" rx="28" fill="url(#layerGrad)" stroke="#FFFFFF" stroke-opacity="0.45"/>
+  <!-- Glowing prism shield -->
+  <path d="M300 220L364 246V302C364 345 336 378 300 394C264 378 236 345 236 302V246L300 220Z" fill="url(#prism)"/>
+  <path d="M279 306L294 321L324 291" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="150" cy="145" r="6" fill="#38E2AC" opacity="0.6"/>
+  <circle cx="465" cy="520" r="8" fill="#7FB0FF" opacity="0.5"/>
+</svg>

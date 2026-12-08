@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="TrustVault secure document sharing with server-side permissions and tamper-evident audit history.">
+  <title>{% block title %}TrustVault{% endblock %}</title>
+  <script>
+    (function(){
+      try {
+        var t = localStorage.getItem('tv_theme');
+        if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+      } catch(e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261208b') }}">
+  <script defer src="{{ url_for('static', filename='js/app.js', v='20261208b') }}"></script>
+</head>
+<body>
+{% if current_user.is_authenticated %}
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="{{ url_for('main.dashboard') }}"><span class="brand-mark">⬡</span> TrustVault</a>
+    <div class="side-label">WORKSPACE</div>
+    <nav class="side-nav">
+      <a class="{{ 'active' if request.endpoint == 'main.dashboard' else '' }}" href="{{ url_for('main.dashboard') }}"><span>⌂</span> Dashboard</a>
+      <a class="{{ 'active' if request.endpoint in ['main.documents','main.upload'] else '' }}" href="{{ url_for('main.documents') }}"><span>▤</span> My Documents</a>
+      <a class="{{ 'active' if request.endpoint == 'main.shared' else '' }}" href="{{ url_for('main.shared') }}"><span>♧</span> Shared With Me</a>
+      <a class="{{ 'active' if request.endpoint == 'main.audit' else '' }}" href="{{ url_for('main.audit') }}"><span>◷</span> Audit Trail</a>
+      <a class="{{ 'active' if request.endpoint == 'main.profile' else '' }}" href="{{ url_for('main.profile') }}"><span>◎</span> Profile</a>
+    </nav>
+    <div class="sidebar-bottom"><div class="secure-note"><span class="secure-icon">♢</span><b>Your files. Your control.</b><small>Private by default. Permission checked on every request.</small></div>
+      <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="nav-logout">↪ &nbsp; Sign out</button></form>
+    </div>
+  </aside>
+  <main class="main-area">
+    <header class="topbar">
+      <div class="crumb">Workspace <span>/</span> {% block crumb %}Overview{% endblock %}</div>
+      <div class="topbar-right">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-label="Toggle color theme" title="Toggle dark/light theme">◐</button>
+        <a class="user-chip" href="{{ url_for('main.profile') }}"><span class="avatar">{{ current_user.name[:1]|upper }}</span><span><b>{{ current_user.name }}</b><small>{{ current_user.role|capitalize }}</small></span></a>
+      </div>
+    </header>
+    <div class="page-content">
+      {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="flash-stack">{% for category, message in messages %}<div class="flash {{ category }}"><span>{{ message }}</span><button type="button" class="flash-close" aria-label="Dismiss">×</button></div>{% endfor %}</div>{% endif %}{% endwith %}
+      {% block content %}{% endblock %}
+    </div>
+    <footer class="footer">TrustVault <span>•</span> Secure document workspace</footer>
+  </main>
+</div>
+<div class="modal-backdrop" id="preview-modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="preview-modal-title">
+    <div class="modal-head">
+      <div><b id="preview-modal-title">Document preview</b><small id="preview-modal-sub">Server-verified view</small></div>
+      <div class="modal-actions">
+        <a class="btn btn-outline btn-xs" id="preview-modal-newtab" href="#" target="_blank">Open in tab ↗</a>
+        <button type="button" class="btn btn-ghost btn-xs" id="preview-modal-close">Close</button>
+      </div>
+    </div>
+    <div class="modal-body" id="preview-modal-body"></div>
+  </div>
+</div>
+{% else %}
+<div class="public-shell">
+  <header class="public-nav">
+    <a class="brand" href="{{ url_for('main.home') }}"><span class="brand-mark">⬡</span> TrustVault</a>
+    <div>
+      <a href="{{ url_for('main.home') }}#features">Features</a>
+      <button type="button" class="theme-toggle" data-theme-toggle aria-label="Toggle color theme" title="Toggle dark/light theme">◐</button>
+      <a href="{{ url_for('auth.login') }}">Sign in</a>
+      <a class="btn btn-primary btn-small" href="{{ url_for('auth.register') }}">Create account</a>
+    </div>
+  </header>
+  {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="public-flashes">{% for category, message in messages %}<div class="flash {{ category }}"><span>{{ message }}</span><button type="button" class="flash-close" aria-label="Dismiss">×</button></div>{% endfor %}</div>{% endif %}{% endwith %}
+  {% block public_content %}{% endblock %}
+  <footer class="public-footer">© 2026 TrustVault. Built for secure collaboration.</footer>
+</div>
+{% endif %}
+</body></html>

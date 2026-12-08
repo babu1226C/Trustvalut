@@ -1,0 +1,369 @@
+document.addEventListener('DOMContentLoaded', () => {
+  // Theme toggle
+  document.querySelectorAll('[data-theme-toggle]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      const next = isDark ? 'light' : 'dark';
+      if (next === 'dark') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+      }
+      try { localStorage.setItem('tv_theme', next); } catch (e) {}
+    });
+  });
+
+  // Dismissible flash alerts
+  document.querySelectorAll('.flash-close').forEach(btn => {
+    btn.addEventListener('click', () => btn.closest('.flash')?.remove());
+  });
+
+  // Upload file picker + drag-and-drop
+  const fileInput = document.getElementById('file-input');
+  const selectedFile = document.getElementById('selected-file');
+  const dropZone = document.getElementById('drop-zone');
+  const updateSelectedLabel = () => {
+    if (!fileInput || !selectedFile) return;
+    if (fileInput.files && fileInput.files.length) {
+      const f = fileInput.files[0];
+      const kb = (f.size / 1024).toFixed(1);
+      const tooBig = f.size > 10 * 1024 * 1024;
+      selectedFile.textContent = tooBig
+        ? `${f.name} · ${kb} KB (exceeds 10 MB limit)`
+        : `${f.name} · ${kb} KB`;
+      selectedFile.style.color = tooBig ? '#d74b58' : '';
+    } else {
+      selectedFile.textContent = 'No file selected';
+      selectedFile.style.color = '';
+    }
+  };
+  if (fileInput) {
+    fileInput.addEventListener('change', updateSelectedLabel);
+  }
+  if (dropZone && fileInput) {
+    ['dragenter', 'dragover'].forEach(evt => {
+      dropZone.addEventListener(evt, e => {
+        e.preventDefault();
+        dropZone.classList.add('dragover');
+      });
+    });
+    ['dragleave', 'drop'].forEach(evt => {
+      dropZone.addEventListener(evt, e => {
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+      });
+    });
+    dropZone.addEventListener('drop', e => {
+      if (e.dataTransfer && e.dataTransfer.files.length) {
+        fileInput.files = e.dataTransfer.files;
+        updateSelectedLabel();
+      }
+    });
+  }
+
+  // Confirmations
+  document.querySelectorAll('form[data-confirm]').forEach(form => {
+    form.addEventListener('submit', event => {
+      if (!window.confirm(form.dataset.confirm)) event.preventDefault();
+    });
+  });
+
+  // Live table search and category filter
+  const applyTableFilters = tableId => {
+    const table = document.getElementById(tableId);
+    if (!table) return;
+    const searchInput = document.querySelector(`[data-table-search="${tableId}"]`);
+    const activePill = document.querySelector(`[data-table-filter="${tableId}"] .filter-pill.active`);
+    const query = (searchInput?.value || '').trim().toLowerCase();
+    const kind = activePill?.dataset.filter || 'all';
+    let visible = 0;
+    table.querySelectorAll('tbody tr').forEach(row => {
+      const hay = row.dataset.search || row.textContent.toLowerCase();
+      const rowKind = row.dataset.kind || '';
+      const matchSearch = !query || hay.includes(query);
+      const matchKind = kind === 'all' || rowKind === kind;
+      const show = matchSearch && matchKind;
+      row.style.display = show ? '' : 'none';
+      if (show) visible += 1;
+    });
+    const countId = searchInput?.dataset.countTarget;
+    const countLabel = searchInput?.dataset.countLabel || 'item(s)';
+    if (countId) {
+      const el = document.getElementById(countId);
+      if (el) el.textContent = `${visible} ${countLabel}`;
+    }
+  };
+
+  document.querySelectorAll('[data-table-search]').forEach(input => {
+    input.addEventListener('input', () => applyTableFilters(input.dataset.tableSearch));
+  });
+  document.querySelectorAll('[data-table-filter]').forEach(group => {
+    const tableId = group.dataset.tableFilter;
+    group.querySelectorAll('.filter-pill').forEach(pill => {
+      pill.addEventListener('click', () => {
+        group.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+        pill.classList.add('active');
+        applyTableFilters(tableId);
+      });
+    });
+  });
+
+  // Copy link button
+  document.querySelectorAll('[data-copy-url]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const url = btn.dataset.copyUrl;
+      const prev = btn.textContent;
+      try {
+        await navigator.clipboard.writeText(url);
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = prev; }, 1600);
+      } catch (e) {
+        window.prompt('Copy link:', url);
+      }
+    });
+  });
+
+  // Password show/hide toggle
+  document.querySelectorAll('.pw-toggle').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const input = btn.parentElement?.querySelector('input');
+      if (!input) return;
+      const showing = input.type === 'text';
+      input.type = showing ? 'password' : 'text';
+      btn.textContent = showing ? 'Show' : 'Hide';
+    });
+  });
+
+  // Password strength meter
+  document.querySelectorAll('[data-pw-strength]').forEach(input => {
+    const meter = document.getElementById(input.dataset.pwStrength);
+    if (!meter) return;
+    const bar = meter.querySelector('.pw-meter-bar span');
+    const label = meter.querySelector('small');
+    input.addEventListener('input', () => {
+      const v = input.value;
+      let score = 0;
+      if (v.length >= 10) score += 1;
+      if (/[A-Z]/.test(v) && /[a-z]/.test(v)) score += 1;
+      if (/\d/.test(v)) score += 1;
+      if (/[^A-Za-z0-9]/.test(v)) score += 1;
+      const widths = ['0%', '25%', '50%', '75%', '100%'];
+      const colors = ['#dfe6f1', '#d74b58', '#e59524', '#3978ff', '#18a77a'];
+      const texts = ['Use 10+ characters with letters, numbers & symbols', 'Weak — keep typing (min 10 chars)', 'Fair — add numbers or symbols', 'Good password', 'Strong password'];
+      if (bar) {
+        bar.style.width = v ? widths[score] : '0%';
+        bar.style.backgroundColor = colors[score];
+      }
+      if (label) label.textContent = v ? texts[score] : texts[0];
+    });
+  });
+
+  // In-app document preview modal
+  const modal = document.getElementById('preview-modal');
+  const modalTitle = document.getElementById('preview-modal-title');
+  const modalBody = document.getElementById('preview-modal-body');
+  const modalNewTab = document.getElementById('preview-modal-newtab');
+  const modalClose = document.getElementById('preview-modal-close');
+  const closeModal = () => {
+    if (!modal) return;
+    modal.hidden = true;
+    if (modalBody) modalBody.innerHTML = '';
+  };
+  document.querySelectorAll('[data-preview-url]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!modal || !modalBody) return;
+      const url = btn.dataset.previewUrl;
+      const name = btn.dataset.previewName || 'Document preview';
+      if (modalTitle) modalTitle.textContent = name;
+      if (modalNewTab) modalNewTab.href = url;
+      const ext = name.split('.').pop().toLowerCase();
+      if (['png', 'jpg', 'jpeg'].includes(ext)) {
+        modalBody.innerHTML = `<img src="${url}" alt="${name}">`;
+      } else {
+        modalBody.innerHTML = `<iframe src="${url}" title="${name}"></iframe>`;
+      }
+      modal.hidden = false;
+    });
+  });
+  modalClose?.addEventListener('click', closeModal);
+  modal?.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && modal && !modal.hidden) closeModal(); });
+
+  // Interactive auth background mesh, click pulses & 3D parallax visual
+  const bgCanvas = document.getElementById('auth-bg-canvas');
+  if (bgCanvas && bgCanvas.getContext) {
+    const ctx = bgCanvas.getContext('2d');
+    const stage = bgCanvas.parentElement;
+    const stageBg = stage?.querySelector('.auth-stage-bg');
+    const pointer = { x: -9999, y: -9999, active: false };
+    let width = 0;
+    let height = 0;
+    let nodes = [];
+    const pulses = [];
+
+    const resizeCanvas = () => {
+      if (!stage) return;
+      width = bgCanvas.width = stage.clientWidth;
+      height = bgCanvas.height = stage.clientHeight;
+      const count = Math.min(54, Math.max(22, Math.floor((width * height) / 20000)));
+      nodes = Array.from({ length: count }, () => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 0.45,
+        vy: (Math.random() - 0.5) * 0.45,
+        r: 1.6 + Math.random() * 2.0
+      }));
+    };
+
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+    stage?.addEventListener('mousemove', e => {
+      const rect = bgCanvas.getBoundingClientRect();
+      pointer.x = e.clientX - rect.left;
+      pointer.y = e.clientY - rect.top;
+      pointer.active = true;
+      if (stageBg && rect.width && rect.height) {
+        const relX = (pointer.x / rect.width) - 0.5;
+        const relY = (pointer.y / rect.height) - 0.5;
+        stageBg.style.setProperty('--bg-x', `${(-relX * 22).toFixed(1)}px`);
+        stageBg.style.setProperty('--bg-y', `${(-relY * 22).toFixed(1)}px`);
+      }
+    });
+    stage?.addEventListener('mouseleave', () => {
+      pointer.active = false;
+      if (stageBg) {
+        stageBg.style.setProperty('--bg-x', '0px');
+        stageBg.style.setProperty('--bg-y', '0px');
+      }
+    });
+    stage?.addEventListener('click', e => {
+      if (e.target.closest('input, button, a, label, summary')) return;
+      const rect = bgCanvas.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      pulses.push({ x: px, y: py, r: 8, alpha: 0.75 });
+      nodes.forEach(n => {
+        const dx = n.x - px;
+        const dy = n.y - py;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 1 && dist < 180) {
+          n.vx += (dx / dist) * 0.9;
+          n.vy += (dy / dist) * 0.9;
+        }
+      });
+    });
+
+    const drawMesh = () => {
+      ctx.clearRect(0, 0, width, height);
+      const dotColor = 'rgba(130, 186, 255, 0.68)';
+      const lineRgb = '118, 178, 255';
+
+      for (let p = pulses.length - 1; p >= 0; p--) {
+        const pulse = pulses[p];
+        pulse.r += 4.2;
+        pulse.alpha *= 0.94;
+        ctx.beginPath();
+        ctx.arc(pulse.x, pulse.y, pulse.r, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(40, 209, 156, ${pulse.alpha.toFixed(3)})`;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        if (pulse.alpha < 0.03) pulses.splice(p, 1);
+      }
+
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        n.vx *= 0.992;
+        n.vy *= 0.992;
+        if (Math.hypot(n.vx, n.vy) < 0.18) {
+          n.vx += (Math.random() - 0.5) * 0.05;
+          n.vy += (Math.random() - 0.5) * 0.05;
+        }
+        n.x += n.vx;
+        n.y += n.vy;
+        if (n.x < 0 || n.x > width) n.vx *= -1;
+        if (n.y < 0 || n.y > height) n.vy *= -1;
+
+        if (pointer.active) {
+          const dx = pointer.x - n.x;
+          const dy = pointer.y - n.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 1 && dist < 175) {
+            n.x += (dx / dist) * 0.42;
+            n.y += (dy / dist) * 0.42;
+          }
+        }
+
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+        ctx.fillStyle = dotColor;
+        ctx.fill();
+
+        for (let j = i + 1; j < nodes.length; j++) {
+          const m = nodes[j];
+          const d = Math.hypot(n.x - m.x, n.y - m.y);
+          if (d < 140) {
+            const alpha = (1 - d / 140) * 0.25;
+            ctx.beginPath();
+            ctx.moveTo(n.x, n.y);
+            ctx.lineTo(m.x, m.y);
+            ctx.strokeStyle = `rgba(${lineRgb}, ${alpha.toFixed(3)})`;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+        }
+
+        if (pointer.active) {
+          const dp = Math.hypot(n.x - pointer.x, n.y - pointer.y);
+          if (dp < 180) {
+            const alpha = (1 - dp / 180) * 0.45;
+            ctx.beginPath();
+            ctx.moveTo(n.x, n.y);
+            ctx.lineTo(pointer.x, pointer.y);
+            ctx.strokeStyle = `rgba(40, 209, 156, ${alpha.toFixed(3)})`;
+            ctx.lineWidth = 1.15;
+            ctx.stroke();
+          }
+        }
+      }
+      requestAnimationFrame(drawMesh);
+    };
+    requestAnimationFrame(drawMesh);
+  }
+
+  document.querySelectorAll('[data-parallax-panel]').forEach(panel => {
+    const art = panel.querySelector('.auth-bg-art');
+    const layers = panel.querySelectorAll('[data-parallax-layer]');
+    panel.addEventListener('mousemove', e => {
+      const rect = panel.getBoundingClientRect();
+      const relX = (e.clientX - rect.left) / rect.width;
+      const relY = (e.clientY - rect.top) / rect.height;
+      panel.style.setProperty('--spot-x', `${(relX * 100).toFixed(1)}%`);
+      panel.style.setProperty('--spot-y', `${(relY * 100).toFixed(1)}%`);
+      const dx = relX - 0.5;
+      const dy = relY - 0.5;
+      panel.style.transform = `perspective(950px) rotateX(${(-dy * 4.5).toFixed(2)}deg) rotateY(${(dx * 4.5).toFixed(2)}deg)`;
+      if (art) art.style.transform = `scale(1.08) translate3d(${(-dx * 16).toFixed(1)}px, ${(-dy * 16).toFixed(1)}px, 0)`;
+      layers.forEach(layer => {
+        const depth = Number(layer.dataset.parallaxLayer || 10);
+        layer.style.transform = `translate3d(${(dx * depth).toFixed(1)}px, ${(dy * depth).toFixed(1)}px, 0)`;
+      });
+    });
+    panel.addEventListener('mouseleave', () => {
+      panel.style.transform = 'perspective(950px) rotateX(0deg) rotateY(0deg)';
+      if (art) art.style.transform = 'scale(1.05)';
+      layers.forEach(layer => { layer.style.transform = 'translate3d(0, 0, 0)'; });
+    });
+  });
+
+  const vaultStatusText = document.getElementById('vault-status-text');
+  const vaultPills = document.querySelectorAll('[data-vault-status]');
+  vaultPills.forEach(pill => {
+    const activate = () => {
+      vaultPills.forEach(p => p.classList.remove('active'));
+      pill.classList.add('active');
+      if (vaultStatusText) vaultStatusText.textContent = pill.dataset.vaultStatus;
+    };
+    pill.addEventListener('click', activate);
+    pill.addEventListener('mouseenter', activate);
+  });
+});

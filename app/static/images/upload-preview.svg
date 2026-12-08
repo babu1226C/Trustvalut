@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <defs>
+    <linearGradient id="upBg" x1="0" y1="0" x2="800" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EEF4FF"/>
+      <stop offset="100%" stop-color="#E7F8F2"/>
+    </linearGradient>
+    <linearGradient id="cloudGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3978FF"/>
+      <stop offset="100%" stop-color="#1E46B8"/>
+    </linearGradient>
+    <filter id="upShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#193A8A" flood-opacity="0.14"/>
+    </filter>
+  </defs>
+  <rect width="800" height="500" rx="22" fill="url(#upBg)"/>
+  <circle cx="400" cy="210" r="150" fill="#3978FF" opacity="0.08"/>
+  <!-- Cloud vault -->
+  <g filter="url(#upShadow)">
+    <path d="M270 295H530C574.2 295 610 259.2 610 215C610 174.1 579.3 140.4 539.7 135.6C523.5 87.9 478.2 54 425 54C364.8 54 315.1 98.7 306.4 156.7C261.2 161.3 226 199.4 226 245.5C226 272.8 245.7 295 270 295Z" fill="url(#cloudGrad)"/>
+  </g>
+  <!-- Ascending document card -->
+  <g filter="url(#upShadow)">
+    <rect x="315" y="210" width="170" height="215" rx="22" fill="#FFFFFF"/>
+    <rect x="345" y="248" width="110" height="12" rx="6" fill="#D2E0FD"/>
+    <rect x="345" y="274" width="84" height="12" rx="6" fill="#E3ECFE"/>
+    <!-- Upload arrow circle -->
+    <circle cx="400" cy="350" r="34" fill="#18A77A"/>
+    <path d="M400 366V334M400 334L386 348M400 334L414 348" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

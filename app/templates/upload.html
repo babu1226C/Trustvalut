@@ -1,0 +1,31 @@
+{% extends 'base.html' %}{% block title %}Upload document — TrustVault{% endblock %}{% block crumb %}Upload document{% endblock %}{% block content %}
+<div class="page-heading">
+  <div><div class="eyebrow">PRIVATE STORAGE</div><h1>Upload a document</h1><p>Your file is private by default. You decide who gets access.</p></div>
+  <a class="btn btn-ghost" href="{{ url_for('main.documents') }}">← My documents</a>
+</div>
+<div class="upload-layout">
+  <section class="panel upload-panel">
+    <form method="post" enctype="multipart/form-data" class="upload-form" id="upload-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="drop-zone" for="file-input" id="drop-zone">
+        <div class="upload-cloud">↑</div>
+        <h2>Drop your file here</h2>
+        <p>or <span>browse files</span> from your computer</p>
+        <small>PDF, DOC, DOCX, TXT, PNG or JPG · Maximum 10 MB</small>
+        <input id="file-input" type="file" name="file" accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg" required>
+      </label>
+      <div class="selected-file" id="selected-file">No file selected</div>
+      <div class="privacy-callout"><span>♢</span><div><b>Private by default</b><small>Only you can access this file until you explicitly share it with another registered user.</small></div></div>
+      <button class="btn btn-primary btn-full" type="submit">Upload securely <span>→</span></button>
+    </form>
+  </section>
+  <aside class="upload-aside">
+    <img src="{{ url_for('static', filename='images/upload-preview.svg') }}" alt="Document upload illustration">
+    <h3>Keep control of every file.</h3>
+    <p>Files are stored outside the public web directory and served only after the server verifies your identity and permission.</p>
+    <div class="mini-check">✓ Unique private file identifier</div>
+    <div class="mini-check">✓ Server-side access validation</div>
+    <div class="mini-check">✓ Upload event added to audit history</div>
+  </aside>
+</div>
+{% endblock %}

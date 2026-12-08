@@ -1,0 +1,39 @@
+{% extends 'base.html' %}{% block title %}Shared with me — TrustVault{% endblock %}{% block crumb %}Shared with me{% endblock %}{% block content %}
+<div class="page-heading">
+  <div><div class="eyebrow">COLLABORATION</div><h1>Shared with me</h1><p>Documents other people have explicitly shared with your account.</p></div>
+  <img class="heading-art" src="{{ url_for('static', filename='images/share-preview.svg') }}" alt="Document sharing illustration">
+</div>
+<section class="panel table-panel">
+  <div class="panel-heading"><div><h2>Available to you</h2><p id="shared-count">{{ rows|length }} active share(s)</p></div></div>
+  {% if rows %}
+  <div class="table-toolbar">
+    <input type="search" class="search-input" placeholder="Search shared files or owners..." data-table-search="shared-table" data-count-target="shared-count" data-count-label="share(s)">
+  </div>
+  <div class="table-wrap">
+    <table id="shared-table">
+      <thead><tr><th>DOCUMENT</th><th>OWNER</th><th>PERMISSION</th><th>EXPIRES</th><th>SHARED</th><th class="right">ACTIONS</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr data-search="{{ row.document.original_name|lower }} {{ row.document.owner.name|lower }}">
+          <td><div class="table-file"><span class="file-icon">{{ row.document.original_name.rsplit('.',1)[-1][:3]|upper }}</span><b>{{ row.document.original_name }}</b></div></td>
+          <td>{{ row.document.owner.name }}</td>
+          <td><span class="permission-tag {{ row.level }}">{{ row.level|title }}</span></td>
+          <td>{% if row.expires_at %}{{ row.expires_at.strftime('%d %b %Y, %H:%M') }} UTC{% else %}<span class="muted">Never</span>{% endif %}</td>
+          <td>{{ row.created_at.strftime('%d %b %Y') }}</td>
+          <td class="right">
+            <div class="action-group">
+              <button type="button" class="btn btn-outline btn-xs" data-preview-url="{{ url_for('main.view_document', document_id=row.document.id) }}" data-preview-name="{{ row.document.original_name }}">Preview</button>
+              <a class="btn btn-outline btn-xs" href="{{ url_for('main.view_document', document_id=row.document.id) }}" target="_blank">Tab</a>
+              {% if row.level == 'download' %}<a class="btn btn-primary btn-xs" href="{{ url_for('main.download_document', document_id=row.document.id) }}">Download</a>{% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state"><div class="empty-icon">♧</div><b>Nothing shared with you yet</b><p>When someone shares a document with your account, it will appear here.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

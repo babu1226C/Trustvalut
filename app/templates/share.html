@@ -1,0 +1,82 @@
+{% extends 'base.html' %}{% block title %}Manage access — TrustVault{% endblock %}{% block crumb %}Manage access{% endblock %}{% block content %}
+<div class="page-heading">
+  <div><div class="eyebrow">DOCUMENT PERMISSIONS</div><h1>Manage access</h1><p>Choose who can access <b>{{ doc.original_name }}</b>.</p></div>
+  <div class="action-group">
+    <button type="button" class="btn btn-outline" data-copy-url="{{ url_for('main.view_document', document_id=doc.id, _external=True) }}">Copy view link</button>
+    <a class="btn btn-ghost" href="{{ url_for('main.documents') }}">← Back to files</a>
+  </div>
+</div>
+<div class="share-layout">
+  <section class="panel share-panel">
+    <div class="panel-heading"><div><h2>Grant access</h2><p>Only registered users can receive a share.</p></div><span class="permission-lock">♢</span></div>
+    <form method="post" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Choose a user
+        <select name="email" required>
+          <option value="">Select registered user</option>
+          {% for user in users %}<option value="{{ user.email }}">{{ user.name }} · {{ user.email }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Permission level
+        <select name="level" required>
+          <option value="view">View only — can preview, cannot download</option>
+          <option value="download">Download — can preview and download</option>
+        </select>
+      </label>
+      <label>Access expiration
+        <select name="expires_in">
+          <option value="never">Never expires (until revoked)</option>
+          <option value="1h">1 hour</option>
+          <option value="24h">24 hours</option>
+          <option value="7d">7 days</option>
+          <option value="30d">30 days</option>
+        </select>
+      </label>
+      <div class="permission-explain">
+        <div><b>◉ View</b><small>Read and preview the document in TrustVault.</small></div>
+        <div><b>↓ Download</b><small>Preview and save a copy of the document.</small></div>
+      </div>
+      <button class="btn btn-primary" type="submit">Grant access →</button>
+    </form>
+  </section>
+  <aside class="share-art">
+    <img src="{{ url_for('static', filename='images/share-preview.svg') }}" alt="Secure document sharing illustration">
+    <h3>Share with intention.</h3>
+    <p>Only the owner or an admin can change sharing. Set optional expiration windows and revoke access anytime.</p>
+  </aside>
+</div>
+<section class="panel table-panel">
+  <div class="panel-heading"><div><h2>People with access</h2><p>Current and previous permissions for this document.</p></div></div>
+  {% if permissions %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>USER</th><th>PERMISSION</th><th>EXPIRATION</th><th>STATUS</th><th class="right">ACTION</th></tr></thead>
+      <tbody>
+        {% for permission in permissions %}
+        <tr>
+          <td><div class="person-cell"><span class="avatar small">{{ permission.user.name[:1]|upper }}</span><div><b>{{ permission.user.name }}</b><small>{{ permission.user.email }}</small></div></div></td>
+          <td><span class="permission-tag {{ permission.level }}">{{ permission.level|title }}</span></td>
+          <td>{% if permission.expires_at %}{{ permission.expires_at.strftime('%d %b %Y, %H:%M') }} UTC{% else %}<span class="muted">Never</span>{% endif %}</td>
+          <td>
+            {% if permission.revoked %}<span class="revoked-tag">Revoked</span>
+            {% elif permission.is_expired %}<span class="revoked-tag">Expired</span>
+            {% else %}<span class="active-tag">Active</span>{% endif %}
+          </td>
+          <td class="right">
+            {% if permission.is_active %}
+            <form method="post" action="{{ url_for('main.revoke', document_id=doc.id, user_id=permission.user_id) }}" data-confirm="Revoke this user's access immediately?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-danger-ghost btn-xs" type="submit">Revoke</button>
+            </form>
+            {% else %}<span class="muted">—</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-inline">This document has not been shared with anyone.</div>
+  {% endif %}
+</section>
+{% endblock %}

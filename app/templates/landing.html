@@ -1,0 +1,57 @@
+{% extends 'base.html' %}{% block title %}TrustVault — Share with confidence{% endblock %}
+{% block public_content %}
+<section class="hero">
+  <div class="hero-copy">
+    <div class="eyebrow"><span class="pulse"></span> SECURE DOCUMENT WORKSPACE</div>
+    <h1>Share documents.<br><span>Stay in control.</span></h1>
+    <p class="hero-lead">A safer way to share confidential files with the people who need them — and nobody else.</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="{{ url_for('auth.register') }}">Get started <span>→</span></a>
+      <a class="btn btn-ghost" href="#features">Explore features</a>
+    </div>
+    <div class="hero-proof">
+      <span>Private by default</span>
+      <span>Expiring &amp; revocable shares</span>
+      <span>Verifiable audit trail</span>
+    </div>
+  </div>
+  <div class="hero-art">
+    <img src="{{ url_for('static', filename='images/landing-hero.svg') }}" alt="TrustVault shield protecting shared documents">
+    <div class="floating-card">
+      <span class="mini-shield">✓</span>
+      <span><b>Access protected</b><small>Permissions checked server-side</small></span>
+    </div>
+  </div>
+</section>
+<section class="feature-section" id="features">
+  <div class="section-heading">
+    <div class="eyebrow">BUILT AROUND TRUST</div>
+    <h2>Security at every step.</h2>
+    <p>Simple collaboration, with serious controls behind every click.</p>
+  </div>
+  <div class="feature-grid">
+    <article class="feature-card">
+      <div class="feature-icon blue">♧</div>
+      <h3>Precise &amp; expiring sharing</h3>
+      <p>Choose exactly who can view or download each document, and optionally set an automatic expiration window.</p>
+    </article>
+    <article class="feature-card">
+      <div class="feature-icon violet">↻</div>
+      <h3>Immediate revocation</h3>
+      <p>Every request checks current access on the server. Revoked or expired permissions stop working immediately.</p>
+    </article>
+    <article class="feature-card">
+      <div class="feature-icon mint">⌁</div>
+      <h3>Tamper-evident audit</h3>
+      <p>Security events are linked in an append-only SHA-256 hash chain with one-click CSV export.</p>
+    </article>
+  </div>
+</section>
+<section class="cta-band">
+  <div>
+    <h2>Your documents deserve better control.</h2>
+    <p>Start with a private workspace. Share only when you're ready.</p>
+  </div>
+  <a class="btn btn-light" href="{{ url_for('auth.register') }}">Create your vault →</a>
+</section>
+{% endblock %}

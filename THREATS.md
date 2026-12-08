@@ -1,0 +1,40 @@
+# TrustVault Threat Model
+
+## Scope and assets
+
+Assets: confidential uploaded files, account credentials, active permission records, session cookies and audit history. Trust boundaries: browser to Flask application, Flask application to PostgreSQL, and Flask application to private file storage.
+
+## Threats, controls and proof
+
+| Threat | Control | Test / evidence |
+|---|---|---|
+| Guessing or changing document IDs (G1) | Every view/download route loads the document and checks owner or current active permission on the server. Files are outside `static/`. | `test_private_document_is_denied_to_other_user`; `test_view_permission_cannot_download` |
+| Direct API request bypasses hidden UI controls (G1/G3) | Authorization is performed in the Flask route; frontend visibility is not trusted. | Tests call the Flask endpoints directly with a recipient session. Repeat against deployed URL with separate accounts. |
+| Reusing a link after revoke (G2) | No bearer file URL is issued. Every request re-queries the active permission row. | `test_revocation_blocks_old_view_and_download_routes` |
+| Recipient changes another user's sharing (G4) | Share/revoke/delete routes call `can_manage()` and require owner or admin. | `test_non_owner_cannot_share_revoke_or_delete` |
+| View-only user downloads (G3) | Download route requires permission level exactly `download`; `view` is insufficient. | `test_view_permission_cannot_download` |
+| Unauthorized file type / oversized upload | Extension allowlist and Flask request size limit. Files receive random server-side names. | Add/execute tests for disallowed extensions and 413 upload size in deployment validation. |
+| Session theft / CSRF | HTTP-only, SameSite cookies; secure cookie flag for HTTPS; Flask-WTF CSRF protection on state-changing forms. | Check response cookie flags in HTTPS deployment; submit a POST without a CSRF token and confirm rejection. |
+| Audit entry alteration or deletion (G5) | SHA-256 previous-hash chain; SQLite/PostgreSQL triggers reject UPDATE/DELETE. Audit insert is committed with the business action. | `test_audit_chain_verifies_and_database_rejects_mutation` |
+| Malicious insider rewrites the whole database | Hash chain detects ordinary row edits but cannot defeat a database superuser rewriting all rows and hashes. | Production hardening: anchor chain head outside the database in independently controlled immutable storage; test restoration and verification. |
+| Public storage exposure | Random stored filename, private upload directory, no static route or public object URL. | Inspect deployment bucket/disk ACLs and try to access the storage path without the app session. |
+
+## Authorization rules
+
+1. The owner can view and download their own non-deleted document.
+2. An admin can manage and access documents as an explicitly privileged role.
+3. A recipient with an active `view` permission can view, but cannot download.
+4. A recipient with an active `download` permission can view and download.
+5. A revoked, missing or unknown permission grants no access.
+6. Only the owner or an admin can share, revoke or delete a document.
+
+## Audit event policy
+
+The application appends audit records for registration, successful login, logout, upload, share, revoke, view, download, denied file access and delete. Each record contains actor (nullable for system-originated events), action, document reference (nullable for account events), timestamp, details, previous hash and entry hash. The audit page is read-only. Database triggers reject UPDATE and DELETE statements.
+
+## Known limitations and next hardening steps
+
+- Revocation prevents future server requests; it cannot recall downloaded or screenshotted content.
+- A hash chain without an external anchor cannot prove integrity against a database superuser capable of rewriting the full database. Anchor the chain head in a separately administered immutable service.
+- Add rate limiting, email verification, malware scanning, MIME/content sniffing, security headers, centralized monitoring, encrypted backups and periodic restore tests before production use.
+- Run the full security suite against the deployed URL and inspect actual cloud storage permissions before submission.

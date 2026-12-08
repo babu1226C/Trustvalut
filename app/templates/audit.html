@@ -1,0 +1,54 @@
+{% extends 'base.html' %}{% block title %}Audit trail — TrustVault{% endblock %}{% block crumb %}Audit trail{% endblock %}{% block content %}
+<div class="page-heading">
+  <div><div class="eyebrow">ACCOUNTABILITY &amp; INTEGRITY</div><h1>Audit trail</h1><p>A chronological record of security-relevant activity.</p></div>
+  <div class="action-group">
+    <div class="chain-status {{ 'good' if chain_ok else 'bad' }}"><span>●</span> {{ 'Hash chain verified' if chain_ok else 'Integrity check failed' }}</div>
+    <a class="btn btn-outline btn-small" href="{{ url_for('main.export_audit') }}">↓ Export CSV</a>
+  </div>
+</div>
+<div class="audit-banner">
+  <img class="audit-seal-img" src="{{ url_for('static', filename='images/audit-preview.svg') }}" alt="Audit log integrity illustration">
+  <div>
+    <b>Append-only event history</b>
+    <p>Each entry links to the previous entry with SHA-256. Database triggers reject updates and deletes through the application database.</p>
+  </div>
+</div>
+<section class="panel table-panel">
+  <div class="panel-heading">
+    <div><h2>Activity events</h2><p id="audit-count">{{ rows|length }} visible event(s)</p></div>
+    <span class="private-pill">Integrity protected</span>
+  </div>
+  {% if rows %}
+  <div class="table-toolbar">
+    <input type="search" class="search-input" placeholder="Search by actor, document, or details..." data-table-search="audit-table" data-count-target="audit-count" data-count-label="event(s)">
+    <div class="filter-pills" data-table-filter="audit-table">
+      <button type="button" class="filter-pill active" data-filter="all">All</button>
+      <button type="button" class="filter-pill" data-filter="UPLOAD">Upload</button>
+      <button type="button" class="filter-pill" data-filter="SHARE">Share</button>
+      <button type="button" class="filter-pill" data-filter="REVOKE">Revoke</button>
+      <button type="button" class="filter-pill" data-filter="VIEW">View</button>
+      <button type="button" class="filter-pill" data-filter="DOWNLOAD">Download</button>
+      <button type="button" class="filter-pill" data-filter="ACCESS_DENIED">Denied</button>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table id="audit-table">
+      <thead><tr><th>DATE &amp; TIME</th><th>ACTOR</th><th>ACTION</th><th>DOCUMENT</th><th>DETAILS</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr data-kind="{{ row.action }}" data-search="{{ (row.actor.name if row.actor else 'System')|lower }} {{ row.action|lower }} {{ (row.document.original_name if row.document else '')|lower }} {{ row.details|lower }}">
+          <td class="nowrap">{{ row.timestamp.strftime('%d %b %Y, %H:%M:%S') }}</td>
+          <td>{{ row.actor.name if row.actor else 'System' }}</td>
+          <td><span class="event-tag">{{ row.action.replace('_',' ')|title }}</span></td>
+          <td>{{ row.document.original_name if row.document else '—' }}</td>
+          <td class="detail-cell" title="{{ row.details }}">{{ row.details }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state"><div class="empty-icon">⌁</div><b>No audit events yet</b><p>Document and account activity will be recorded here.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends 'base.html' %}{% block title %}Sign in — TrustVault{% endblock %}
+{% block public_content %}
+<div class="auth-stage">
+  <div class="auth-stage-bg" aria-hidden="true"></div>
+  <canvas class="auth-bg-canvas" id="auth-bg-canvas" aria-hidden="true"></canvas>
+  <div class="auth-aurora auth-aurora-1" aria-hidden="true"></div>
+  <div class="auth-aurora auth-aurora-2" aria-hidden="true"></div>
+  <section class="auth-layout">
+    <div class="auth-image auth-visual-interactive" data-parallax-panel>
+      <img class="auth-bg-art" src="{{ url_for('static', filename='images/vault-panel-bg.jpg', v='20261208b') }}" alt="Interactive TrustVault security vault illustration">
+      <div class="auth-spotlight" aria-hidden="true"></div>
+      <div class="auth-float-badges" data-parallax-layer="18">
+        <button type="button" class="vault-pill active" data-vault-status="All files encrypted at rest &amp; in transit">
+          <span class="vault-dot"></span> Encrypted Vault
+        </button>
+        <button type="button" class="vault-pill" data-vault-status="Every view &amp; download is permission-checked">
+          <span class="vault-dot mint"></span> Zero-Trust ACL
+        </button>
+        <button type="button" class="vault-pill" data-vault-status="Tamper-evident hash-chained audit trail">
+          <span class="vault-dot violet"></span> Audit Verified
+        </button>
+      </div>
+      <div class="auth-image-caption" data-parallax-layer="10">
+        <b>Access, with confidence.</b>
+        <span id="vault-status-text">All files encrypted at rest &amp; in transit</span>
+      </div>
+    </div>
+    <div class="auth-panel">
+      <div class="auth-heading">
+        <div class="brand brand-center"><span class="brand-mark">⬡</span> TrustVault</div>
+        <h1>Welcome back</h1>
+        <p>Sign in to your secure workspace.</p>
+      </div>
+      <form method="post" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Email address
+          <input type="email" name="email" placeholder="you@company.com" required autocomplete="email">
+        </label>
+        <label>
+          <span class="label-row">
+            <span>Password</span>
+            <a class="forgot-link" href="{{ url_for('auth.forgot_password') }}">Forgot password?</a>
+          </span>
+          <div class="pw-wrap">
+            <input type="password" name="password" placeholder="Enter your password" required autocomplete="current-password">
+            <button type="button" class="pw-toggle" aria-label="Show password">Show</button>
+          </div>
+        </label>
+        <button class="btn btn-primary btn-full" type="submit">Sign in <span>→</span></button>
+      </form>
+      <p class="auth-switch">New to TrustVault? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
+      <div class="auth-footnote">Protected by server-side authentication and access checks.</div>
+    </div>
+  </section>
+</div>
+{% endblock %}

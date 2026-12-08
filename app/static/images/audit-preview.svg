@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <defs>
+    <linearGradient id="auBg" x1="0" y1="0" x2="800" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EEF3FF"/>
+      <stop offset="100%" stop-color="#E6F8F0"/>
+    </linearGradient>
+    <linearGradient id="blk1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3978FF"/>
+      <stop offset="100%" stop-color="#1E46B8"/>
+    </linearGradient>
+    <filter id="auShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#183A8A" flood-opacity="0.14"/>
+    </filter>
+  </defs>
+  <rect width="800" height="500" rx="22" fill="url(#auBg)"/>
+  <!-- Chain links -->
+  <path d="M240 250H560" stroke="#2459E8" stroke-width="10" stroke-linecap="round"/>
+  <!-- Block 1 -->
+  <g filter="url(#auShadow)">
+    <rect x="115" y="175" width="150" height="150" rx="26" fill="#FFFFFF"/>
+    <rect x="145" y="210" width="90" height="14" rx="7" fill="#C7D7FA"/>
+    <rect x="145" y="238" width="64" height="12" rx="6" fill="#DCE6FC"/>
+    <circle cx="190" cy="285" r="14" fill="#2459E8"/>
+  </g>
+  <!-- Block 2 (Center verified) -->
+  <g filter="url(#auShadow)">
+    <rect x="315" y="155" width="170" height="190" rx="28" fill="url(#blk1)"/>
+    <circle cx="400" cy="235" r="36" fill="#18A77A" stroke="#FFFFFF" stroke-width="5"/>
+    <path d="M385 235L395 245L417 223" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="355" y="295" width="90" height="10" rx="5" fill="#FFFFFF" opacity="0.45"/>
+  </g>
+  <!-- Block 3 -->
+  <g filter="url(#auShadow)">
+    <rect x="535" y="175" width="150" height="150" rx="26" fill="#FFFFFF"/>
+    <rect x="565" y="210" width="90" height="14" rx="7" fill="#C7D7FA"/>
+    <rect x="565" y="238" width="64" height="12" rx="6" fill="#DCE6FC"/>
+    <circle cx="610" cy="285" r="14" fill="#18A77A"/>
+  </g>
+</svg>
