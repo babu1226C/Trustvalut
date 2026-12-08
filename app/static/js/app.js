@@ -13,6 +13,19 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  // Explicit theme buttons (e.g. Profile appearance controls)
+  document.querySelectorAll('[data-set-theme]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.setTheme === 'dark' ? 'dark' : 'light';
+      if (next === 'dark') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+      }
+      try { localStorage.setItem('tv_theme', next); } catch (e) {}
+    });
+  });
+
   // Dismissible flash alerts
   document.querySelectorAll('.flash-close').forEach(btn => {
     btn.addEventListener('click', () => btn.closest('.flash')?.remove());

@@ -353,14 +353,51 @@ def profile():
                 db.session.commit()
                 flash('Password updated successfully.', 'success')
                 return redirect(url_for('main.profile'))
-    owned_count = visible_documents(Document.query.filter_by(owner_id=current_user.id)).count()
+        elif form_type == 'revoke_all_shares':
+            owned_doc_ids = [d.id for d in visible_documents(Document.query.filter_by(owner_id=current_user.id)).all()]
+            revoked_count = 0
+            if owned_doc_ids:
+                active_perms = Permission.query.filter(
+                    Permission.document_id.in_(owned_doc_ids),
+                    Permission.revoked.is_(False),
+                ).all()
+                now = datetime.now(timezone.utc)
+                for perm in active_perms:
+                    if perm.is_active:
+                        perm.revoked = True
+                        perm.revoked_at = now
+                        append_audit(current_user.id, 'REVOKE', perm.document_id, f'Bulk-revoked access for {perm.user.email}')
+                        revoked_count += 1
+                db.session.commit()
+            if revoked_count:
+                flash(f'Revoked {revoked_count} active share(s) across your documents.', 'success')
+            else:
+                flash('No active shares to revoke.', 'success')
+            return redirect(url_for('main.profile'))
+    owned_docs = visible_documents(Document.query.filter_by(owner_id=current_user.id)).all()
+    owned_count = len(owned_docs)
+    storage_kb = round(sum(d.size_bytes for d in owned_docs) / 1024, 1)
+    owned_ids = [d.id for d in owned_docs]
+    granted_rows = (
+        Permission.query.filter(Permission.document_id.in_(owned_ids), Permission.revoked.is_(False)).all()
+        if owned_ids else []
+    )
+    active_shares_granted = sum(1 for p in granted_rows if p.is_active)
     shared_rows = Permission.query.join(Document).filter(
         Permission.user_id == current_user.id,
         Permission.revoked.is_(False),
         Document.is_deleted.is_(False),
     ).all()
     shared_count = sum(1 for p in shared_rows if not p.is_expired)
-    return render_template('profile.html', owned_count=owned_count, shared_count=shared_count)
+    recent_security = AuditLog.query.filter_by(actor_id=current_user.id).order_by(AuditLog.id.desc()).limit(5).all()
+    return render_template(
+        'profile.html',
+        owned_count=owned_count,
+        shared_count=shared_count,
+        storage_kb=storage_kb,
+        active_shares_granted=active_shares_granted,
+        recent_security=recent_security,
+    )
 
 
 @bp.cli.command('make-admin')
