@@ -153,10 +153,20 @@ def test_forgot_and_reset_password_flow(client, helpers):
     assert b'/forgot-password' in login_page.data
     assert b'auth-bg-canvas' in login_page.data
 
-    # Unknown email returns same generic message without creating a token
+    # Registration requires matching confirmation password
+    bad_reg = client.post('/register', data={
+        'name': 'New Person',
+        'email': 'newperson@example.test',
+        'password': 'NewPassword123!',
+        'confirm_password': 'MismatchPassword123!',
+    }, follow_redirects=True)
+    assert bad_reg.status_code == 200
+    assert b'Passwords do not match.' in bad_reg.data
+
+    # Unknown email shows explicit error without creating a token
     unknown_res = client.post('/forgot-password', data={'email': 'nobody@example.test'}, follow_redirects=True)
     assert unknown_res.status_code == 200
-    assert b'If an account with that email exists' in unknown_res.data
+    assert b'No account exists with that email address.' in unknown_res.data
 
     # Create a known user reset token directly via helper/route check
     from datetime import datetime, timedelta, timezone
@@ -165,7 +175,7 @@ def test_forgot_and_reset_password_flow(client, helpers):
 
     res = client.post('/forgot-password', data={'email': 'owner@example.test'}, follow_redirects=True)
     assert res.status_code == 200
-    assert b'If an account with that email exists' in res.data
+    assert b'Reset link sent!' in res.data
 
     with client.application.app_context():
         owner = User.query.filter_by(email='owner@example.test').first()

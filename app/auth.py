@@ -94,8 +94,11 @@ def register():
         name = request.form.get('name', '').strip()
         email = request.form.get('email', '').strip().lower()
         password = request.form.get('password', '')
+        confirm_password = request.form.get('confirm_password', '')
         if not name or len(name) > 100 or not email or len(password) < 10:
             flash('Enter your name and email, and use a password with at least 10 characters.', 'error')
+        elif password != confirm_password:
+            flash('Passwords do not match.', 'error')
         elif User.query.filter_by(email=email).first():
             flash('An account with that email already exists.', 'error')
         else:
@@ -145,15 +148,19 @@ def forgot_password():
         return redirect(url_for('main.dashboard'))
     submitted = False
     submitted_email = ''
+    not_found_email = ''
     if request.method == 'POST':
         email = request.form.get('email', '').strip().lower()
         if not email or '@' not in email:
             flash('Please enter a valid email address.', 'error')
         else:
-            submitted = True
-            submitted_email = email
             user = User.query.filter_by(email=email).first()
-            if user:
+            if not user:
+                not_found_email = email
+                flash('No account exists with that email address.', 'error')
+            else:
+                submitted = True
+                submitted_email = email
                 now = utcnow()
                 PasswordResetToken.query.filter_by(user_id=user.id, used_at=None).update({'used_at': now})
                 raw_token = secrets.token_urlsafe(32)
@@ -167,11 +174,12 @@ def forgot_password():
                 db.session.commit()
                 reset_url = url_for('auth.reset_password', token=raw_token, _external=True)
                 _send_reset_email(user.email, reset_url)
-            flash('If an account with that email exists, password reset instructions have been sent.', 'success')
+                flash('Reset link sent! Check your email for password reset instructions.', 'success')
     return render_template(
         'forgot_password.html',
         submitted=submitted,
         submitted_email=submitted_email,
+        not_found_email=not_found_email,
     )
 
 
