@@ -1,7 +1,7 @@
 {% extends 'base.html' %}{% block title %}TrustVault — Share with confidence{% endblock %}
 {% block page_bg %}images/landing-hero.jpg{% endblock %}
 {% block public_content %}
-<section class="hero">
+<section class="hero" data-landing-view="overview">
   <div class="hero-copy reveal">
     <div class="eyebrow"><span class="pulse"></span> PRIVATE DOCUMENT VAULT</div>
     <h1>Share files safely.<br><span>Stay in control.</span></h1>
@@ -30,7 +30,8 @@
   </div>
 </section>
 
-<section class="feature-section" id="features">
+<section class="feature-section" id="features" data-landing-view="features">
+  <div class="section-back-wrap"><button type="button" class="btn btn-outline btn-small" data-landing-target="overview">← Back to overview</button></div>
   <div class="section-heading reveal">
     <div class="eyebrow">KEY FEATURES</div>
     <h2>Simple sharing, strong control.</h2>
@@ -55,7 +56,8 @@
   </div>
 </section>
 
-<section class="workflow-section" id="how-it-works">
+<section class="workflow-section" id="how-it-works" data-landing-view="how-it-works">
+  <div class="section-back-wrap"><button type="button" class="btn btn-outline btn-small" data-landing-target="overview">← Back to overview</button></div>
   <div class="section-heading reveal">
     <div class="eyebrow">HOW IT WORKS</div>
     <h2>Three simple steps.</h2>
@@ -80,8 +82,9 @@
   </div>
 </section>
 
-<section class="cta-band reveal" id="security">
+<section class="cta-band reveal" id="security" data-landing-view="security">
   <div>
+    <div class="section-back-wrap left"><button type="button" class="btn btn-outline btn-small" data-landing-target="overview">← Back to overview</button></div>
     <h2>Built with server-enforced security.</h2>
     <p>No public file links, same-origin preview protection, and one-click emergency share lockdown.</p>
   </div>

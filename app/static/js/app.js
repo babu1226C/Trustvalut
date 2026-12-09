@@ -497,4 +497,58 @@ document.addEventListener('DOMContentLoaded', () => {
     pill.addEventListener('click', activate);
     pill.addEventListener('mouseenter', activate);
   });
+
+  // Landing page single-section switcher (Features / How it works / Security / Overview)
+  const landingViews = document.querySelectorAll('[data-landing-view]');
+  if (landingViews.length) {
+    document.documentElement.classList.add('js-landing-tabs');
+    const navHashLinks = document.querySelectorAll('.public-nav-links a[href*="#"], .hero-actions a[href*="#"]');
+    const validViews = new Set(Array.from(landingViews).map(el => el.dataset.landingView));
+
+    const showLandingView = (name, updateHash = true) => {
+      const target = validViews.has(name) ? name : 'overview';
+      landingViews.forEach(sec => {
+        const isActive = sec.dataset.landingView === target;
+        sec.classList.toggle('active', isActive);
+        if (isActive) {
+          sec.querySelectorAll('.reveal').forEach(r => r.classList.add('visible'));
+          if (sec.classList.contains('reveal')) sec.classList.add('visible');
+        }
+      });
+      navHashLinks.forEach(link => {
+        const hash = (link.getAttribute('href') || '').split('#')[1] || '';
+        link.classList.toggle('active', hash === target);
+      });
+      if (updateHash) {
+        const nextUrl = target === 'overview' ? window.location.pathname : `#${target}`;
+        history.replaceState(null, '', nextUrl);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    navHashLinks.forEach(link => {
+      link.addEventListener('click', e => {
+        const hash = (link.getAttribute('href') || '').split('#')[1];
+        if (hash && validViews.has(hash)) {
+          e.preventDefault();
+          showLandingView(hash, true);
+        }
+      });
+    });
+
+    document.querySelectorAll('[data-landing-target]').forEach(btn => {
+      btn.addEventListener('click', () => showLandingView(btn.dataset.landingTarget, true));
+    });
+
+    const brandLink = document.querySelector('.public-nav .brand');
+    if (brandLink) {
+      brandLink.addEventListener('click', e => {
+        e.preventDefault();
+        showLandingView('overview', true);
+      });
+    }
+
+    const initialHash = window.location.hash.replace('#', '');
+    showLandingView(validViews.has(initialHash) ? initialHash : 'overview', false);
+  }
 });

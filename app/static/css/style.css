@@ -313,8 +313,19 @@ html{scroll-behavior:smooth}
 .hero-proof{color:#3c4b66;font-size:12px;font-weight:600}
 [data-theme="dark"] .hero-copy{background:rgba(12,21,44,.78);border-color:rgba(116,178,255,.26);box-shadow:0 20px 50px rgba(0,0,0,.38)}
 [data-theme="dark"] .hero-lead,[data-theme="dark"] .hero-proof{color:#c4d2eb}
-@media(max-width:960px){.hero{grid-template-columns:1fr;padding-top:34px}.public-nav-links a[href*="#"]{display:none}}
-@media(max-width:560px){.public-nav{padding:0 16px;gap:12px}.public-nav-links{gap:10px}.hero-copy{padding:24px}.hero h1{font-size:38px;letter-spacing:-1.6px}}
+@media(max-width:960px){.hero{grid-template-columns:1fr;padding-top:34px}.public-nav{height:auto;padding:12px 18px;flex-wrap:wrap;gap:10px}.public-nav-links{width:100%;justify-content:space-between;gap:12px;overflow-x:auto}}
+@media(max-width:560px){.public-nav{padding:10px 14px;gap:10px}.public-nav-links{gap:10px;font-size:12px}.hero-copy{padding:24px}.hero h1{font-size:38px;letter-spacing:-1.6px}}
+
+/* Single-section landing view switching */
+html.js-landing-tabs [data-landing-view]{display:none}
+html.js-landing-tabs [data-landing-view].active{display:block;animation:fadeSlide .22s ease}
+html.js-landing-tabs .hero[data-landing-view].active{display:grid}
+html.js-landing-tabs .cta-band[data-landing-view].active{display:flex;margin-top:48px}
+.public-nav-links a.active{color:var(--blue);font-weight:800}
+.section-back-wrap{display:flex;justify-content:center;margin-bottom:18px}
+.section-back-wrap.left{justify-content:flex-start;margin-bottom:14px}
+.cta-band .btn-outline{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.35);color:#fff}
+
 
 
 
