@@ -228,6 +228,29 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  // Forgot-password resend link 30s countdown
+  const resendBtn = document.getElementById('resend-link-btn');
+  if (resendBtn) {
+    let remaining = Number(resendBtn.dataset.cooldown || 30);
+    const updateResendBtn = () => {
+      if (remaining > 0) {
+        resendBtn.disabled = true;
+        resendBtn.classList.add('cooling');
+        resendBtn.textContent = `Resend link in ${remaining}s`;
+      } else {
+        resendBtn.disabled = false;
+        resendBtn.classList.remove('cooling');
+        resendBtn.textContent = 'Resend link';
+      }
+    };
+    updateResendBtn();
+    const timer = setInterval(() => {
+      remaining -= 1;
+      updateResendBtn();
+      if (remaining <= 0) clearInterval(timer);
+    }, 1000);
+  }
+
   // In-app document preview modal
   const modal = document.getElementById('preview-modal');
   const modalTitle = document.getElementById('preview-modal-title');

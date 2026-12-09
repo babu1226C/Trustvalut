@@ -99,8 +99,9 @@
 .dev-mail-body p{margin:0 0 10px;line-height:1.5}
 .reset-actions{display:flex;flex-direction:column;gap:10px}
 .resend-form{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color:var(--muted)}
-.resend-btn{background:none;border:0;padding:0;color:var(--blue);font-weight:700;cursor:pointer}
-.resend-btn:hover{text-decoration:underline}
+.resend-btn{background:none;border:0;padding:0;color:var(--blue);font-weight:700;cursor:pointer;transition:.15s}
+.resend-btn:hover:not(:disabled){text-decoration:underline}
+.resend-btn:disabled,.resend-btn.cooling{color:var(--muted);cursor:not-allowed;opacity:.85;text-decoration:none}
 
 [data-theme="dark"] .auth-stage{background:#050b1a}
 [data-theme="dark"] .auth-stage .auth-layout{background:rgba(13,22,42,.9);border-color:rgba(116,178,255,.2)}
