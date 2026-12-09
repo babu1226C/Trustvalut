@@ -18,23 +18,24 @@ def _hash_reset_token(raw_token: str) -> str:
     return hashlib.sha256(raw_token.encode('utf-8')).hexdigest()
 
 
-def _send_reset_email(recipient: str, reset_url: str) -> None:
+def _send_reset_email(recipient: str, reset_url: str) -> bool:
     """Send password reset email via SMTP if configured; otherwise log link locally."""
     mail_server = os.getenv('MAIL_SERVER', '').strip()
-    if not mail_server:
+    if current_app.testing or not mail_server:
         current_app.logger.info('TrustVault password reset link for %s: %s', recipient, reset_url)
-        return
+        return True
 
     mail_port = int(os.getenv('MAIL_PORT', '587'))
     mail_user = os.getenv('MAIL_USERNAME', '').strip()
     mail_pass = os.getenv('MAIL_PASSWORD', '').replace(' ', '').strip()
-    mail_from = os.getenv('MAIL_FROM', mail_user or 'no-reply@trustvault.local')
+    mail_from = os.getenv('MAIL_FROM', mail_user or 'no-reply@trustvault.local').strip()
+    from_header = mail_from if '<' in mail_from else f'TrustVault Security <{mail_from}>'
     use_tls = os.getenv('MAIL_USE_TLS', 'true').lower() == 'true'
     use_ssl = os.getenv('MAIL_USE_SSL', 'false').lower() == 'true'
 
     msg = EmailMessage()
     msg['Subject'] = 'Reset your TrustVault password'
-    msg['From'] = mail_from
+    msg['From'] = from_header
     msg['To'] = recipient
     msg.set_content(
         f'We received a request to reset your TrustVault password.\n\n'
@@ -82,8 +83,10 @@ def _send_reset_email(recipient: str, reset_url: str) -> None:
                 if mail_user and mail_pass:
                     smtp.login(mail_user, mail_pass)
                 smtp.send_message(msg)
+        return True
     except Exception as exc:
         current_app.logger.warning('Failed to send reset email to %s: %s', recipient, exc)
+        return False
 
 
 @bp.route('/register', methods=['GET', 'POST'])
@@ -159,8 +162,6 @@ def forgot_password():
                 not_found_email = email
                 flash('No account exists with that email address.', 'error')
             else:
-                submitted = True
-                submitted_email = email
                 now = utcnow()
                 PasswordResetToken.query.filter_by(user_id=user.id, used_at=None).update({'used_at': now})
                 raw_token = secrets.token_urlsafe(32)
@@ -173,8 +174,12 @@ def forgot_password():
                 append_audit(user.id, 'PASSWORD_RESET_REQUESTED', details='Password reset link generated')
                 db.session.commit()
                 reset_url = url_for('auth.reset_password', token=raw_token, _external=True)
-                _send_reset_email(user.email, reset_url)
-                flash('Reset link sent! Check your email for password reset instructions.', 'success')
+                if _send_reset_email(user.email, reset_url):
+                    submitted = True
+                    submitted_email = email
+                    flash('Reset link sent! Check your email for password reset instructions.', 'success')
+                else:
+                    flash('Unable to send reset email right now. Please check your mail settings and try again.', 'error')
     return render_template(
         'forgot_password.html',
         submitted=submitted,
