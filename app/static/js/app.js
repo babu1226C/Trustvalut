@@ -271,7 +271,14 @@ document.addEventListener('DOMContentLoaded', () => {
       if (modalNewTab) modalNewTab.href = url;
       const ext = name.split('.').pop().toLowerCase();
       if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico', 'tif', 'tiff', 'avif'].includes(ext)) {
-        modalBody.innerHTML = `<img src="${url}" alt="${name}">`;
+        modalBody.innerHTML = '';
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = name;
+        img.addEventListener('error', () => {
+          modalBody.innerHTML = `<div class="empty-inline"><b>Preview unavailable</b><p style="margin:8px 0 0">This file is no longer available on the server. Please ask the owner to re-upload it.</p></div>`;
+        });
+        modalBody.appendChild(img);
       } else {
         modalBody.innerHTML = `<iframe src="${url}" title="${name}"></iframe>`;
       }

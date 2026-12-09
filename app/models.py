@@ -38,6 +38,7 @@ class Document(db.Model):
     stored_name = db.Column(db.String(80), unique=True, nullable=False)
     mime_type = db.Column(db.String(120), nullable=False)
     size_bytes = db.Column(db.Integer, nullable=False)
+    file_data = db.Column(db.LargeBinary, nullable=True)
     is_deleted = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
     owner = db.relationship('User', backref='owned_documents')

@@ -96,13 +96,21 @@ def create_app(test_config=None):
 
 
 def ensure_schema_columns():
-    """Add new columns to existing SQLite tables if upgrading an existing database."""
+    """Add new columns to existing tables if upgrading an existing database."""
     from sqlalchemy import text
-    if db.engine.dialect.name == 'sqlite':
-        cols = [row[1] for row in db.session.execute(text("PRAGMA table_info(permissions)")).fetchall()]
-        if 'expires_at' not in cols:
+    dialect = db.engine.dialect.name
+    if dialect == 'sqlite':
+        perm_cols = [row[1] for row in db.session.execute(text("PRAGMA table_info(permissions)")).fetchall()]
+        if 'expires_at' not in perm_cols:
             db.session.execute(text("ALTER TABLE permissions ADD COLUMN expires_at DATETIME"))
-            db.session.commit()
+        doc_cols = [row[1] for row in db.session.execute(text("PRAGMA table_info(documents)")).fetchall()]
+        if 'file_data' not in doc_cols:
+            db.session.execute(text("ALTER TABLE documents ADD COLUMN file_data BLOB"))
+        db.session.commit()
+    elif dialect == 'postgresql':
+        db.session.execute(text("ALTER TABLE permissions ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ"))
+        db.session.execute(text("ALTER TABLE documents ADD COLUMN IF NOT EXISTS file_data BYTEA"))
+        db.session.commit()
 
 
 def install_audit_guards():

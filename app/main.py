@@ -109,11 +109,13 @@ def upload():
             flash('Unsupported file type. Upload documents, spreadsheets, presentations, archives, or images (PNG, JPG, JPEG, GIF, WEBP).', 'error')
             return redirect(url_for('main.upload'))
         stored_name = uuid.uuid4().hex
+        raw_bytes = file.read()
         path = os.path.join(current_app.config['UPLOAD_FOLDER'], stored_name)
-        file.save(path)
-        size = os.path.getsize(path)
+        with open(path, 'wb') as out_f:
+            out_f.write(raw_bytes)
+        size = len(raw_bytes)
         doc = Document(owner_id=current_user.id, original_name=safe_name[:255], stored_name=stored_name,
-                       mime_type=file.mimetype or 'application/octet-stream', size_bytes=size)
+                       mime_type=file.mimetype or 'application/octet-stream', size_bytes=size, file_data=raw_bytes)
         db.session.add(doc)
         db.session.flush()
         append_audit(current_user.id, 'UPLOAD', doc.id, f'Uploaded {doc.original_name}')
@@ -247,6 +249,18 @@ def revoke(document_id, user_id):
     return redirect(url_for('main.share', document_id=doc.id))
 
 
+def _serve_document_file(doc, as_attachment=False):
+    """Serve document from local disk cache or fall back to PostgreSQL/DB binary storage."""
+    path = os.path.join(current_app.config['UPLOAD_FOLDER'], doc.stored_name)
+    if os.path.isfile(path):
+        return send_file(path, mimetype=doc.mime_type or 'application/octet-stream',
+                         as_attachment=as_attachment, download_name=doc.original_name, conditional=True)
+    if doc.file_data is not None:
+        return send_file(io.BytesIO(doc.file_data), mimetype=doc.mime_type or 'application/octet-stream',
+                         as_attachment=as_attachment, download_name=doc.original_name)
+    abort(404)
+
+
 @bp.get('/documents/<int:document_id>/view')
 @login_required
 def view_document(document_id):
@@ -259,11 +273,11 @@ def view_document(document_id):
         db.session.commit()
         abort(403)
     path = os.path.join(current_app.config['UPLOAD_FOLDER'], doc.stored_name)
-    if not os.path.isfile(path):
+    if not os.path.isfile(path) and doc.file_data is None:
         abort(404)
     append_audit(current_user.id, 'VIEW', doc.id, 'Document viewed')
     db.session.commit()
-    response = send_file(path, mimetype=doc.mime_type, as_attachment=False, download_name=doc.original_name, conditional=True)
+    response = _serve_document_file(doc, as_attachment=False)
     response.headers['X-Frame-Options'] = 'SAMEORIGIN'
     response.headers['Content-Security-Policy'] = "frame-ancestors 'self'"
     return response
@@ -281,11 +295,11 @@ def download_document(document_id):
         db.session.commit()
         abort(403)
     path = os.path.join(current_app.config['UPLOAD_FOLDER'], doc.stored_name)
-    if not os.path.isfile(path):
+    if not os.path.isfile(path) and doc.file_data is None:
         abort(404)
     append_audit(current_user.id, 'DOWNLOAD', doc.id, 'Document downloaded')
     db.session.commit()
-    return send_file(path, as_attachment=True, download_name=doc.original_name, conditional=True)
+    return _serve_document_file(doc, as_attachment=True)
 
 
 @bp.post('/documents/<int:document_id>/delete')

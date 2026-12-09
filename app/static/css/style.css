@@ -329,6 +329,16 @@ html.js-landing-tabs .cta-band[data-landing-view].active{display:flex;margin-top
 .landing-stage{min-height:calc(100vh - 140px);padding-bottom:24px}
 .landing-stage .hero,.landing-stage .feature-section,.landing-stage .workflow-section,.landing-stage .cta-band{position:relative;z-index:2}
 
+/* Crisp frosted workspace headers & smooth mobile table scrolling */
+.page-heading{background:rgba(255,255,255,.84);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.78);border-radius:18px;padding:20px 24px;box-shadow:0 12px 32px rgba(18,32,68,.08)}
+.page-heading p{color:#41506b}
+[data-theme="dark"] .page-heading{background:rgba(12,21,44,.82);border-color:rgba(116,178,255,.26);box-shadow:0 12px 32px rgba(0,0,0,.32)}
+[data-theme="dark"] .page-heading p{color:#c4d2eb}
+.workspace-subbar{background:rgba(255,255,255,.74);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.65);border-radius:12px;padding:10px 16px}
+[data-theme="dark"] .workspace-subbar{background:rgba(12,21,44,.74);border-color:rgba(116,178,255,.22)}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+
+
 
 
 
