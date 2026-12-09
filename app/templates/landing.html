@@ -3,17 +3,17 @@
 {% block public_content %}
 <section class="hero">
   <div class="hero-copy reveal">
-    <div class="eyebrow"><span class="pulse"></span> ZERO-TRUST DOCUMENT WORKSPACE</div>
-    <h1>Share documents.<br><span>Stay in control.</span></h1>
-    <p class="hero-lead">A modern vault for confidential files. Grant view or download permissions with automatic expiry, instant revocation, and a tamper-evident audit trail.</p>
+    <div class="eyebrow"><span class="pulse"></span> PRIVATE DOCUMENT VAULT</div>
+    <h1>Share files safely.<br><span>Stay in control.</span></h1>
+    <p class="hero-lead">Upload confidential files privately, grant view-only or download access with automatic expiry, and revoke access anytime.</p>
     <div class="hero-actions">
       <a class="btn btn-primary" href="{{ url_for('auth.register') }}">Start your vault <span>→</span></a>
-      <a class="btn btn-ghost" href="#security">Explore security</a>
+      <a class="btn btn-ghost" href="#how-it-works">How it works</a>
     </div>
     <div class="hero-proof">
       <span>Private by default</span>
-      <span>Expiring &amp; revocable shares</span>
-      <span>SHA-256 audit chain</span>
+      <span>Instant revocation</span>
+      <span>Verified audit log</span>
     </div>
   </div>
   <div class="hero-art hero-art-interactive reveal" data-parallax-panel>
@@ -30,34 +30,27 @@
   </div>
 </section>
 
-<section class="trust-strip reveal">
-  <div class="trust-pill"><strong>100%</strong><span>Server-enforced permissions</span></div>
-  <div class="trust-pill"><strong>SHA-256</strong><span>Append-only audit chain</span></div>
-  <div class="trust-pill"><strong>1-Click</strong><span>Instant share revocation</span></div>
-  <div class="trust-pill"><strong>30-Min</strong><span>Single-use recovery tokens</span></div>
-</section>
-
 <section class="feature-section" id="features">
   <div class="section-heading reveal">
-    <div class="eyebrow">BUILT AROUND TRUST</div>
-    <h2>Security at every step.</h2>
-    <p>Simple collaboration, with serious controls behind every click.</p>
+    <div class="eyebrow">KEY FEATURES</div>
+    <h2>Simple sharing, strong control.</h2>
+    <p>Everything you need to share sensitive documents without losing ownership.</p>
   </div>
   <div class="feature-grid">
     <article class="feature-card reveal">
-      <div class="feature-icon blue">♧</div>
-      <h3>Precise &amp; expiring sharing</h3>
-      <p>Choose exactly who can view or download each document, and optionally set an automatic expiration window (1h, 24h, 7d, 30d).</p>
+      <div class="feature-icon blue">🛡</div>
+      <h3>View or download control</h3>
+      <p>Choose who can preview or download each file, and set optional expiry timers (1h, 24h, 7d, 30d).</p>
     </article>
     <article class="feature-card reveal">
       <div class="feature-icon violet">↻</div>
-      <h3>Immediate revocation</h3>
-      <p>Every request checks current access on the server. Revoked or expired permissions stop working immediately across all routes.</p>
+      <h3>Instant revocation</h3>
+      <p>Every request checks permissions on the server. Revoked or expired shares stop working immediately.</p>
     </article>
     <article class="feature-card reveal">
-      <div class="feature-icon mint">⌁</div>
+      <div class="feature-icon mint">✓</div>
       <h3>Tamper-evident audit</h3>
-      <p>Security events are linked in an append-only SHA-256 hash chain with database triggers and one-click CSV export.</p>
+      <p>Every upload, view, download, and share change is recorded in a SHA-256 hash-linked audit log.</p>
     </article>
   </div>
 </section>
@@ -65,76 +58,32 @@
 <section class="workflow-section" id="how-it-works">
   <div class="section-heading reveal">
     <div class="eyebrow">HOW IT WORKS</div>
-    <h2>Three steps to safer sharing.</h2>
-    <p>From private upload to verified collaboration in seconds.</p>
+    <h2>Three simple steps.</h2>
+    <p>From private upload to controlled sharing in seconds.</p>
   </div>
   <div class="workflow-grid">
     <div class="workflow-card reveal">
       <span class="step-num">01</span>
       <h3>Upload privately</h3>
-      <p>Files are stored outside the public web root with randomized identifiers. Nobody else can access them until you say so.</p>
+      <p>Files stay private outside public folders until you explicitly share them.</p>
     </div>
     <div class="workflow-card reveal">
       <span class="step-num">02</span>
       <h3>Grant scoped access</h3>
-      <p>Pick a registered collaborator, choose <b>View only</b> or <b>Download</b>, and set an optional expiration timer.</p>
+      <p>Pick a registered user, choose <b>View only</b> or <b>Download</b>, and set an optional expiry.</p>
     </div>
     <div class="workflow-card reveal">
       <span class="step-num">03</span>
       <h3>Monitor &amp; revoke</h3>
-      <p>Inspect every view, download, and permission change in your verified Audit Trail, or revoke access in one click.</p>
+      <p>Check every view or download in Audit Logs, or revoke access in one click.</p>
     </div>
   </div>
 </section>
 
-<section class="showcase-section" id="security">
-  <div class="showcase-card reveal">
-    <div class="showcase-left">
-      <div class="eyebrow">MODERN ARCHITECTURE</div>
-      <h2>Designed for real-world security.</h2>
-      <p>Switch through TrustVault's core safeguards to see how your documents stay protected.</p>
-      <div class="showcase-tabs" role="tablist">
-        <button type="button" class="showcase-tab active" data-showcase-tab="acl">Permission Engine</button>
-        <button type="button" class="showcase-tab" data-showcase-tab="preview">Safe In-App Preview</button>
-        <button type="button" class="showcase-tab" data-showcase-tab="audit">Hash-Chained Audit</button>
-      </div>
-    </div>
-    <div class="showcase-right">
-      <div class="showcase-panel active" data-showcase-panel="acl">
-        <div class="showcase-badge">Zero-Trust ACL</div>
-        <h3>Every request is verified on the server</h3>
-        <p>View-only users can preview files in-browser while download endpoints return <code>403 Forbidden</code>. Expired or revoked shares are blocked immediately.</p>
-        <div class="showcase-metrics">
-          <div><b>View vs Download</b><small>Strictly enforced per route</small></div>
-          <div><b>Emergency Lockdown</b><small>Revoke all shares from Profile</small></div>
-        </div>
-      </div>
-      <div class="showcase-panel" data-showcase-panel="preview">
-        <div class="showcase-badge mint">Same-Origin Sandbox</div>
-        <h3>Inspect PDFs &amp; images without downloading</h3>
-        <p>Documents render inside TrustVault's verified modal with <code>X-Frame-Options: SAMEORIGIN</code> and <code>frame-ancestors 'self'</code> so external sites can never embed your files.</p>
-        <div class="showcase-metrics">
-          <div><b>No Public URLs</b><small>Files served only after auth</small></div>
-          <div><b>15 MB Limit</b><small>Validated uploads &amp; MIME checks</small></div>
-        </div>
-      </div>
-      <div class="showcase-panel" data-showcase-panel="audit">
-        <div class="showcase-badge violet">SHA-256 Chain</div>
-        <h3>Tamper-evident event history</h3>
-        <p>Every upload, share, view, download, revocation, and password reset is cryptographically linked and protected by database update/delete guards.</p>
-        <div class="showcase-metrics">
-          <div><b>Live Verification</b><small>Chain integrity checked on load</small></div>
-          <div><b>CSV Export</b><small>Formula-safe compliance exports</small></div>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="cta-band reveal">
+<section class="cta-band reveal" id="security">
   <div>
-    <h2>Your documents deserve better control.</h2>
-    <p>Start with a private workspace. Share only when you're ready.</p>
+    <h2>Built with server-enforced security.</h2>
+    <p>No public file links, same-origin preview protection, and one-click emergency share lockdown.</p>
   </div>
   <a class="btn btn-light" href="{{ url_for('auth.register') }}">Create your vault →</a>
 </section>

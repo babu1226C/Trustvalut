@@ -308,6 +308,7 @@ html{scroll-behavior:smooth}
 .page-backdrop::after{background:linear-gradient(135deg,rgba(244,248,255,.68),rgba(232,240,254,.56))}
 [data-theme="dark"] .page-backdrop::after{background:linear-gradient(135deg,rgba(7,14,34,.72),rgba(11,22,48,.62))}
 .hero-copy{background:rgba(255,255,255,.80);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.82);border-radius:24px;padding:34px;box-shadow:0 20px 50px rgba(18,32,68,.10)}
+.floating-card{left:16px;bottom:16px;right:auto;max-width:calc(100% - 32px)}
 .hero-lead{color:#41506b}
 .hero-proof{color:#3c4b66;font-size:12px;font-weight:600}
 [data-theme="dark"] .hero-copy{background:rgba(12,21,44,.78);border-color:rgba(116,178,255,.26);box-shadow:0 20px 50px rgba(0,0,0,.38)}
