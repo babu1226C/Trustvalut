@@ -15,12 +15,23 @@ session_ext = Session()
 csrf = CSRFProtect()
 
 
+def _normalize_database_url(url: str) -> str:
+    """Ensure PostgreSQL URLs use the installed psycopg (v3) driver."""
+    if url.startswith('postgres://'):
+        return 'postgresql+psycopg://' + url[len('postgres://'):]
+    if url.startswith('postgresql://'):
+        return 'postgresql+psycopg://' + url[len('postgresql://'):]
+    return url
+
+
 def create_app(test_config=None):
     app = Flask(__name__, instance_relative_config=True)
     os.makedirs(app.instance_path, exist_ok=True)
     app.config.update(
         SECRET_KEY=os.getenv('SECRET_KEY', 'dev-only-change-this-secret'),
-        SQLALCHEMY_DATABASE_URI=os.getenv('DATABASE_URL', 'sqlite:///trustvault.db'),
+        SQLALCHEMY_DATABASE_URI=_normalize_database_url(
+            os.getenv('DATABASE_URL', 'sqlite:///trustvault.db')
+        ),
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
         UPLOAD_FOLDER=os.path.abspath(os.getenv('UPLOAD_FOLDER', os.path.join(app.instance_path, 'private_uploads'))),
         MAX_CONTENT_LENGTH=int(os.getenv('MAX_CONTENT_LENGTH', 15 * 1024 * 1024)),
