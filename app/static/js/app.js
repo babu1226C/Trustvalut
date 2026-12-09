@@ -81,6 +81,17 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  // Dashboard live recent-documents filter
+  document.querySelectorAll('[data-dash-search]').forEach(input => {
+    input.addEventListener('input', () => {
+      const q = input.value.trim().toLowerCase();
+      document.querySelectorAll('#dash-recent-list .doc-row').forEach(row => {
+        const name = row.dataset.docName || '';
+        row.style.display = (!q || name.includes(q)) ? '' : 'none';
+      });
+    });
+  });
+
   // Live table search and category filter
   const applyTableFilters = tableId => {
     const table = document.getElementById(tableId);

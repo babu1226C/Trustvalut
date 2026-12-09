@@ -1,51 +1,112 @@
 {% extends 'base.html' %}{% block title %}Dashboard — TrustVault{% endblock %}{% block crumb %}Dashboard{% endblock %}{% block page_bg %}images/dashboard-hero.jpg{% endblock %}{% block content %}
 <div class="page-heading">
   <div>
-    <div class="eyebrow">YOUR SECURE WORKSPACE</div>
+    <div class="eyebrow"><span class="pulse"></span> YOUR SECURE WORKSPACE</div>
     <h1>Good to see you, {{ current_user.name.split()[0] }}.</h1>
-    <p>Here’s what’s happening with your documents today.</p>
+    <p>Here’s a live overview of your encrypted vault, permissions, and verified activity.</p>
   </div>
-  <a class="btn btn-primary" href="{{ url_for('main.upload') }}">＋ Upload document</a>
+  <div class="action-group">
+    <div class="chain-status {{ 'good' if chain_ok else 'bad' }}"><span>●</span> {{ 'Audit chain verified' if chain_ok else 'Integrity alert' }}</div>
+    <a class="btn btn-outline btn-small" href="{{ url_for('main.manage_access') }}">⚿ Manage access</a>
+    <a class="btn btn-primary" href="{{ url_for('main.upload') }}">＋ Upload document</a>
+  </div>
 </div>
-<div class="stat-grid">
-  <div class="stat-card"><div class="stat-icon blue">▤</div><div><small>My documents</small><strong>{{ owned }}</strong><span>{{ active_shares }} active share(s) granted</span></div></div>
-  <div class="stat-card"><div class="stat-icon mint">♧</div><div><small>Shared with me</small><strong>{{ shared }}</strong><span>Active permissions</span></div></div>
-  <div class="stat-card"><div class="stat-icon violet">⌁</div><div><small>Security status</small><strong class="status-word">Protected</strong><span>Server-side checks active</span></div></div>
+
+<div class="dash-kpi-grid">
+  <div class="stat-card kpi-card">
+    <div class="stat-icon blue">▤</div>
+    <div><small>My documents</small><strong>{{ owned }}</strong><span>{{ active_shares }} active share(s) granted</span></div>
+  </div>
+  <div class="stat-card kpi-card">
+    <div class="stat-icon mint">♧</div>
+    <div><small>Shared with me</small><strong>{{ shared }}</strong><span>Active permissions</span></div>
+  </div>
+  <div class="stat-card kpi-card">
+    <div class="stat-icon violet">⛁</div>
+    <div style="width:100%">
+      <small>Vault storage</small>
+      <strong>{{ total_kb }} KB</strong>
+      <div class="kpi-bar"><span style="width: {{ [storage_pct, 4 if total_kb > 0 else 0]|max }}%"></span></div>
+    </div>
+  </div>
+  <div class="stat-card kpi-card">
+    <div class="stat-icon mint">⌁</div>
+    <div><small>Security status</small><strong class="status-word">Protected</strong><span>Server-side ACL active</span></div>
+  </div>
 </div>
+
+<div class="dash-quick-bar panel">
+  <form method="post" action="{{ url_for('main.upload') }}" enctype="multipart/form-data" class="dash-quick-upload">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="dash-quick-copy">
+      <span class="dash-quick-icon">↑</span>
+      <div><b>Quick private upload</b><small>PDF, DOC, DOCX, TXT, PNG or JPG (max 10 MB) — private by default</small></div>
+    </div>
+    <div class="dash-quick-controls">
+      <input type="file" name="file" accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg" required class="quick-file-input">
+      <button type="submit" class="btn btn-primary btn-small">Upload now →</button>
+    </div>
+  </form>
+</div>
+
 <div class="content-grid">
   <section class="panel">
-    <div class="panel-heading"><div><h2>Recently uploaded</h2><p>Your latest private documents</p></div><a class="text-link" href="{{ url_for('main.documents') }}">View all →</a></div>
+    <div class="panel-heading">
+      <div><h2>Recently uploaded</h2><p>Quick search, preview, copy link, or share</p></div>
+      <a class="text-link" href="{{ url_for('main.documents') }}">View all →</a>
+    </div>
     {% if recent %}
-    <div class="doc-list">
+    <div class="dash-search-wrap">
+      <input type="search" class="search-input" placeholder="Filter recent documents..." data-dash-search>
+    </div>
+    <div class="doc-list" id="dash-recent-list">
       {% for doc in recent %}
-      <div class="doc-row">
+      <div class="doc-row" data-doc-name="{{ doc.original_name|lower }}">
         <div class="file-icon">{{ doc.original_name.rsplit('.',1)[-1][:3]|upper }}</div>
         <div class="doc-info"><b>{{ doc.original_name }}</b><small>Uploaded {{ doc.created_at.strftime('%d %b %Y') }} · {{ (doc.size_bytes / 1024)|round(1) }} KB</small></div>
-        <button type="button" class="btn btn-outline btn-xs" data-preview-url="{{ url_for('main.view_document', document_id=doc.id) }}" data-preview-name="{{ doc.original_name }}">Preview</button>
-        <a class="icon-link" href="{{ url_for('main.share', document_id=doc.id) }}" title="Manage sharing">•••</a>
+        <div class="action-group">
+          <button type="button" class="btn btn-outline btn-xs" data-preview-url="{{ url_for('main.view_document', document_id=doc.id) }}" data-preview-name="{{ doc.original_name }}">Preview</button>
+          <button type="button" class="btn btn-outline btn-xs" data-copy-url="{{ url_for('main.view_document', document_id=doc.id, _external=True) }}">Copy</button>
+          <a class="btn btn-outline btn-xs" href="{{ url_for('main.share', document_id=doc.id) }}">Share</a>
+        </div>
       </div>
       {% endfor %}
     </div>
     {% else %}
-    <div class="empty-state"><div class="empty-icon">▤</div><b>No documents yet</b><p>Upload your first file. It will be private by default.</p><a class="btn btn-primary btn-small" href="{{ url_for('main.upload') }}">Upload a document</a></div>
+    <div class="empty-state"><div class="empty-icon">▤</div><b>No documents yet</b><p>Upload your first file above. It will be private by default.</p></div>
     {% endif %}
   </section>
+
   <section class="panel security-panel">
-    <img src="{{ url_for('static', filename='images/dashboard-hero.jpg', v='20261208c') }}" alt="TrustVault document dashboard illustration">
+    <img src="{{ url_for('static', filename='images/dashboard-hero.jpg', v='20261209b') }}" alt="TrustVault document dashboard illustration">
     <div class="security-panel-copy">
-      <div class="eyebrow">SECURITY BY DESIGN</div>
-      <h2>Your files.<br>Always in control.</h2>
-      <p>Access is checked on the server for every document request. Revoked or expired permissions stop working immediately.</p>
-      <a class="text-link" href="{{ url_for('main.audit') }}">Review audit trail →</a>
+      <div class="eyebrow">VAULT BREAKDOWN &amp; DESIGN</div>
+      <h2>Your files. Always in control.</h2>
+      <p>Every request is permission-checked on the server. Revoked or expired shares stop working immediately.</p>
+      <div class="type-legend">
+        <span><i class="dot-pdf"></i> PDF ({{ pdf_count }})</span>
+        <span><i class="dot-doc"></i> Docs ({{ doc_count }})</span>
+        <span><i class="dot-img"></i> Images ({{ img_count }})</span>
+      </div>
+      <div class="dash-links-row">
+        <a class="text-link" href="{{ url_for('main.audit') }}">Review audit trail →</a>
+        <a class="text-link" href="{{ url_for('main.export_audit') }}">↓ Export CSV</a>
+      </div>
     </div>
   </section>
 </div>
+
 <div class="panel activity-panel">
-  <div class="panel-heading"><div><h2>Recent activity</h2><p>Your latest security events</p></div><a class="text-link" href="{{ url_for('main.audit') }}">Full audit trail →</a></div>
+  <div class="panel-heading"><div><h2>Recent security activity</h2><p>Your latest tamper-evident events</p></div><a class="text-link" href="{{ url_for('main.audit') }}">Full audit trail →</a></div>
   {% if recent_events %}
   <div class="activity-list">
     {% for event in recent_events %}
-    <div class="activity-row"><span class="activity-dot"></span><div><b>{{ event.action.replace('_',' ')|title }}</b><small>{{ event.details }}</small></div><time>{{ event.timestamp.strftime('%d %b, %H:%M') }}</time></div>
+    <div class="activity-row">
+      <span class="activity-dot"></span>
+      <div><b>{{ event.action.replace('_',' ')|title }}</b><small>{{ event.details }}</small></div>
+      <span class="event-tag">{{ event.action }}</span>
+      <time>{{ event.timestamp.strftime('%d %b, %H:%M') }}</time>
+    </div>
     {% endfor %}
   </div>
   {% else %}

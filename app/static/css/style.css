@@ -203,4 +203,32 @@ html{scroll-behavior:smooth}
 @media(max-width:900px){.trust-strip{grid-template-columns:1fr 1fr}.workflow-grid,.showcase-card{grid-template-columns:1fr}}
 @media(max-width:600px){.public-nav-links a[href*="#"]{display:none}.trust-strip,.showcase-metrics{grid-template-columns:1fr}}
 
+/* Modern Dashboard KPIs, Quick Upload & Vault Breakdown */
+.dash-kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.kpi-card{transition:transform .18s ease,border-color .18s ease}
+.kpi-card:hover{transform:translateY(-2px);border-color:rgba(57,120,255,.45)}
+.kpi-bar{height:6px;border-radius:999px;background:rgba(130,154,196,.22);overflow:hidden;margin-top:8px}
+.kpi-bar span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#2459e8,#28d19c);transition:width .4s ease}
+
+.dash-quick-bar{padding:14px 18px;margin-bottom:18px}
+.dash-quick-upload{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.dash-quick-copy{display:flex;align-items:center;gap:12px}
+.dash-quick-icon{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(135deg,#2459e8,#3979ff);color:#fff;font-weight:800;flex-shrink:0}
+.dash-quick-copy b{display:block;font-size:13px}
+.dash-quick-copy small{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+.dash-quick-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.quick-file-input{font-size:12px;color:var(--muted);max-width:230px}
+
+.dash-search-wrap{margin-bottom:12px}
+.type-legend{display:flex;flex-wrap:wrap;gap:14px;margin:14px 0 10px;font-size:12px;color:var(--muted)}
+.type-legend span{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.type-legend i{display:inline-block;width:8px;height:8px;border-radius:50%}
+.dot-pdf{background:#3978ff}
+.dot-doc{background:#8b5cf6}
+.dot-img{background:#28d19c}
+.dash-links-row{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+
+@media(max-width:1050px){.dash-kpi-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.dash-kpi-grid{grid-template-columns:1fr}}
+
 

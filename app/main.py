@@ -43,7 +43,14 @@ def home():
 @bp.get('/dashboard')
 @login_required
 def dashboard():
-    owned = visible_documents(Document.query.filter_by(owner_id=current_user.id)).count()
+    owned_docs = visible_documents(Document.query.filter_by(owner_id=current_user.id)).order_by(Document.created_at.desc()).all()
+    owned = len(owned_docs)
+    total_kb = round(sum(d.size_bytes for d in owned_docs) / 1024, 1)
+    storage_pct = min(100, round((sum(d.size_bytes for d in owned_docs) / (100 * 1024 * 1024)) * 100, 1)) if owned_docs else 0
+    pdf_count = sum(1 for d in owned_docs if d.original_name.lower().endswith('.pdf'))
+    img_count = sum(1 for d in owned_docs if d.original_name.lower().rsplit('.', 1)[-1] in {'png', 'jpg', 'jpeg'})
+    doc_count = max(0, owned - pdf_count - img_count)
+
     shared_rows = Permission.query.join(Document).filter(
         Permission.user_id == current_user.id,
         Permission.revoked.is_(False),
@@ -56,9 +63,22 @@ def dashboard():
         Permission.revoked.is_(False),
     ).all()
     active_shares = sum(1 for p in owned_shares if not p.is_expired)
-    recent = visible_documents(Document.query.filter_by(owner_id=current_user.id)).order_by(Document.created_at.desc()).limit(5).all()
-    recent_events = AuditLog.query.filter_by(actor_id=current_user.id).order_by(AuditLog.id.desc()).limit(5).all()
-    return render_template('dashboard.html', owned=owned, shared=shared, active_shares=active_shares, recent=recent, recent_events=recent_events)
+    recent = owned_docs[:6]
+    recent_events = AuditLog.query.filter_by(actor_id=current_user.id).order_by(AuditLog.id.desc()).limit(6).all()
+    return render_template(
+        'dashboard.html',
+        owned=owned,
+        shared=shared,
+        active_shares=active_shares,
+        total_kb=total_kb,
+        storage_pct=storage_pct,
+        pdf_count=pdf_count,
+        img_count=img_count,
+        doc_count=doc_count,
+        recent=recent,
+        recent_events=recent_events,
+        chain_ok=verify_audit_chain(),
+    )
 
 
 @bp.route('/documents/upload', methods=['GET', 'POST'])
