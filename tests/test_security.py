@@ -225,3 +225,32 @@ def test_forgot_and_reset_password_flow(client, helpers):
 
     with client.application.app_context():
         assert verify_audit_chain() is True
+
+
+def test_expanded_file_and_image_types_upload_and_share(client, helpers):
+    helpers['login'](client, 'owner@example.test', 'OwnerPassword123!')
+    for fname in ('photo.png', 'pic.jpg', 'scan.jpeg', 'banner.webp', 'sheet.xlsx', 'deck.pptx', 'archive.zip'):
+        up = helpers['upload_file'](client, name=fname, content=b'sample-bytes')
+        assert up.status_code == 200
+        assert fname.encode() in up.data
+
+    bad = helpers['upload_file'](client, name='payload.exe', content=b'MZ')
+    assert b'Unsupported file type' in bad.data
+
+    with client.application.app_context():
+        doc = Document.query.filter_by(original_name='pic.jpg').first()
+        assert doc is not None
+        doc_id = doc.id
+
+    share_res = client.post(f'/documents/{doc_id}/share', data={
+        'email': 'viewer@example.test',
+        'level': 'view',
+        'expires_in': 'never',
+    }, follow_redirects=True)
+    assert share_res.status_code == 200
+    assert b'pic.jpg shared with Viewer User.' in share_res.data
+
+    client.post('/logout')
+    helpers['login'](client, 'viewer@example.test', 'ViewerPassword123!')
+    assert client.get(f'/documents/{doc_id}/view').status_code == 200
+    assert client.get(f'/documents/{doc_id}/download').status_code == 403

@@ -247,7 +247,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (modalTitle) modalTitle.textContent = name;
       if (modalNewTab) modalNewTab.href = url;
       const ext = name.split('.').pop().toLowerCase();
-      if (['png', 'jpg', 'jpeg'].includes(ext)) {
+      if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico', 'tif', 'tiff', 'avif'].includes(ext)) {
         modalBody.innerHTML = `<img src="${url}" alt="${name}">`;
       } else {
         modalBody.innerHTML = `<iframe src="${url}" title="${name}"></iframe>`;

@@ -32,7 +32,7 @@
   <div class="docs-card-grid" id="docs-grid">
     {% for doc in docs %}
     {% set ext = doc.original_name.rsplit('.',1)[-1]|lower %}
-    {% set kind = 'pdf' if ext == 'pdf' else ('img' if ext in ['png','jpg','jpeg'] else 'doc') %}
+    {% set kind = 'pdf' if ext == 'pdf' else ('img' if ext in ['png','jpg','jpeg','gif','webp','bmp','ico','tif','tiff','heic','avif'] else 'doc') %}
     <article class="doc-card" data-kind="{{ kind }}" data-search="{{ doc.original_name|lower }}">
       <div class="doc-card-badge {{ kind }}">{{ ext[:4]|upper }}</div>
       <h3 title="{{ doc.original_name }}">{{ doc.original_name }}</h3>
@@ -56,7 +56,7 @@
       <tbody>
         {% for doc in docs %}
         {% set ext = doc.original_name.rsplit('.',1)[-1]|lower %}
-        {% set kind = 'pdf' if ext == 'pdf' else ('img' if ext in ['png','jpg','jpeg'] else 'doc') %}
+        {% set kind = 'pdf' if ext == 'pdf' else ('img' if ext in ['png','jpg','jpeg','gif','webp','bmp','ico','tif','tiff','heic','avif'] else 'doc') %}
         <tr data-kind="{{ kind }}" data-search="{{ doc.original_name|lower }}">
           <td><div class="table-file"><span class="file-icon">{{ ext[:3]|upper }}</span><b>{{ doc.original_name }}</b></div></td>
           <td>{{ doc.created_at.strftime('%d %b %Y') }}</td>

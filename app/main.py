@@ -11,7 +11,12 @@ from .models import User, Document, Permission, AuditLog, utcnow
 from .audit import append_audit, verify_audit_chain
 
 bp = Blueprint('main', __name__)
-ALLOWED_EXTENSIONS = {'pdf', 'doc', 'docx', 'txt', 'png', 'jpg', 'jpeg'}
+IMAGE_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico', 'tif', 'tiff', 'heic', 'avif'}
+ALLOWED_EXTENSIONS = IMAGE_EXTENSIONS | {
+    'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',
+    'txt', 'csv', 'md', 'rtf', 'odt', 'ods', 'odp',
+    'json', 'xml', 'zip', 'rar', '7z',
+}
 
 
 def is_admin():
@@ -48,7 +53,7 @@ def dashboard():
     total_kb = round(sum(d.size_bytes for d in owned_docs) / 1024, 1)
     storage_pct = min(100, round((sum(d.size_bytes for d in owned_docs) / (100 * 1024 * 1024)) * 100, 1)) if owned_docs else 0
     pdf_count = sum(1 for d in owned_docs if d.original_name.lower().endswith('.pdf'))
-    img_count = sum(1 for d in owned_docs if d.original_name.lower().rsplit('.', 1)[-1] in {'png', 'jpg', 'jpeg'})
+    img_count = sum(1 for d in owned_docs if d.original_name.lower().rsplit('.', 1)[-1] in IMAGE_EXTENSIONS)
     doc_count = max(0, owned - pdf_count - img_count)
 
     shared_rows = Permission.query.join(Document).filter(
@@ -101,7 +106,7 @@ def upload():
         safe_name = secure_filename(file.filename)
         ext = safe_name.rsplit('.', 1)[-1].lower() if '.' in safe_name else ''
         if ext not in ALLOWED_EXTENSIONS:
-            flash('This file type is not allowed. Use PDF, DOC, DOCX, TXT, PNG or JPG.', 'error')
+            flash('Unsupported file type. Upload documents, spreadsheets, presentations, archives, or images (PNG, JPG, JPEG, GIF, WEBP).', 'error')
             return redirect(url_for('main.upload'))
         stored_name = uuid.uuid4().hex
         path = os.path.join(current_app.config['UPLOAD_FOLDER'], stored_name)

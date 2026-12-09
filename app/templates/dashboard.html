@@ -35,10 +35,10 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="dash-quick-copy">
       <span class="dash-quick-icon">↑</span>
-      <div><b>Quick private upload</b><small>PDF, DOC, DOCX, TXT, PNG or JPG (max 10 MB) — private by default</small></div>
+      <div><b>Quick private upload</b><small>All documents &amp; images — PNG, JPG, JPEG, GIF, WEBP, PDF, Office, ZIP (max 10 MB)</small></div>
     </div>
     <div class="dash-quick-controls">
-      <input type="file" name="file" accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg" required class="quick-file-input">
+      <input type="file" name="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.md,.rtf,.odt,.ods,.odp,.json,.xml,.zip,.rar,.7z" required class="quick-file-input">
       <button type="submit" class="btn btn-primary btn-small">Upload now →</button>
     </div>
   </form>
