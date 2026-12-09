@@ -418,34 +418,14 @@ def profile():
         Document.is_deleted.is_(False),
     ).all()
     shared_count = sum(1 for p in shared_rows if not p.is_expired)
-    storage_pct = min(100, round((sum(d.size_bytes for d in owned_docs) / (100 * 1024 * 1024)) * 100, 1)) if owned_docs else 0
-    total_views = (
-        AuditLog.query.filter(
-            AuditLog.document_id.in_(owned_ids),
-            AuditLog.action.in_(['VIEW', 'DOWNLOAD']),
-        ).count()
-        if owned_ids else 0
-    )
-    total_events = AuditLog.query.filter_by(actor_id=current_user.id).count()
-    last_login = AuditLog.query.filter_by(actor_id=current_user.id, action='LOGIN').order_by(AuditLog.id.desc()).first()
-    last_pw_event = AuditLog.query.filter(
-        AuditLog.actor_id == current_user.id,
-        AuditLog.action.in_(['PASSWORD_CHANGE', 'PASSWORD_RESET_COMPLETED']),
-    ).order_by(AuditLog.id.desc()).first()
-    recent_security = AuditLog.query.filter_by(actor_id=current_user.id).order_by(AuditLog.id.desc()).limit(6).all()
+    recent_security = AuditLog.query.filter_by(actor_id=current_user.id).order_by(AuditLog.id.desc()).limit(5).all()
     return render_template(
         'profile.html',
         owned_count=owned_count,
         shared_count=shared_count,
         storage_kb=storage_kb,
-        storage_pct=storage_pct,
         active_shares_granted=active_shares_granted,
-        total_views=total_views,
-        total_events=total_events,
-        last_login=last_login,
-        last_pw_event=last_pw_event,
         recent_security=recent_security,
-        chain_ok=verify_audit_chain(),
     )
 
 

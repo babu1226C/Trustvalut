@@ -1,28 +1,17 @@
 {% extends 'base.html' %}{% block title %}Profile — TrustVault{% endblock %}{% block crumb %}Profile{% endblock %}{% block page_bg %}images/profile-hero.jpg{% endblock %}{% block content %}
-<div class="page-heading page-heading-card panel">
-  <div>
-    <div class="eyebrow">ACCOUNT SETTINGS</div>
-    <h1>Profile Settings</h1>
-    <p>Manage your identity details, vault security, and workspace preferences.</p>
-  </div>
+<div class="page-heading">
+  <div><div class="eyebrow">ACCOUNT SETTINGS</div><h1>Profile Settings</h1><p>Manage your account information, security controls, and workspace preferences.</p></div>
   <div class="action-group">
-    <a class="btn btn-outline btn-small" href="{{ url_for('main.manage_access') }}">⚿ Manage access</a>
+    <a class="btn btn-outline btn-small" href="{{ url_for('main.manage_access') }}">Manage access</a>
     <a class="btn btn-outline btn-small" href="{{ url_for('main.export_audit') }}">↓ Export audit CSV</a>
   </div>
 </div>
 
 <div class="profile-stats-grid">
-  <div class="stat-card kpi-card"><div class="stat-icon blue">▤</div><div><small>Owned files</small><strong>{{ owned_count }}</strong><span>Private by default</span></div></div>
-  <div class="stat-card kpi-card">
-    <div class="stat-icon mint">⛁</div>
-    <div style="width:100%">
-      <small>Vault storage</small>
-      <strong>{{ storage_kb }} KB</strong>
-      <div class="kpi-bar"><span style="width: {{ [storage_pct, 4 if storage_kb > 0 else 0]|max }}%"></span></div>
-    </div>
-  </div>
-  <div class="stat-card kpi-card"><div class="stat-icon violet">⚿</div><div><small>Active shares</small><strong>{{ active_shares_granted }}</strong><span>{{ shared_count }} shared with you</span></div></div>
-  <div class="stat-card kpi-card"><div class="stat-icon blue">◉</div><div><small>Total views</small><strong>{{ total_views }}</strong><span>Across your documents</span></div></div>
+  <div class="stat-card"><div class="stat-icon blue">▤</div><div><small>Owned files</small><strong>{{ owned_count }}</strong><span>Private by default</span></div></div>
+  <div class="stat-card"><div class="stat-icon mint">⛁</div><div><small>Vault storage</small><strong>{{ storage_kb }} KB</strong><span>Encrypted server-side</span></div></div>
+  <div class="stat-card"><div class="stat-icon violet">⚿</div><div><small>Active shares</small><strong>{{ active_shares_granted }}</strong><span>Granted by you</span></div></div>
+  <div class="stat-card"><div class="stat-icon blue">◷</div><div><small>Member since</small><strong>{{ current_user.created_at.strftime('%b %Y') }}</strong><span>Verified account</span></div></div>
 </div>
 
 <div class="profile-settings-shell panel">
@@ -35,29 +24,18 @@
 
   <div class="profile-tab-body">
     <div class="profile-tab-panel active" data-profile-panel="personal">
-      <div class="profile-hero-row">
+      <div class="profile-card" style="padding:0 0 18px;border:0;box-shadow:none;background:transparent">
         <div class="profile-avatar">{{ current_user.name[:1]|upper }}</div>
-        <div class="profile-identity">
+        <div>
           <h2>{{ current_user.name }}</h2>
           <p>{{ current_user.email }}</p>
-          <div class="action-group" style="justify-content:flex-start;margin-top:8px">
+          <div class="action-group" style="justify-content:flex-start;">
             <span class="permission-tag download">{{ current_user.role|title }} account</span>
-            <span class="active-tag">● Verified &amp; Active</span>
-            <button type="button" class="btn btn-outline btn-xs" data-copy-url="{{ current_user.email }}">Copy email</button>
+            <span class="permission-tag">{{ owned_count }} owned · {{ shared_count }} shared with you</span>
           </div>
         </div>
       </div>
-
-      <div class="user-details-grid">
-        <div class="detail-box"><small>Account ID</small><b>TV-{{ '%04d'|format(current_user.id) }}</b></div>
-        <div class="detail-box"><small>Member Since</small><b>{{ current_user.created_at.strftime('%d %b %Y') }}</b></div>
-        <div class="detail-box"><small>Last Sign-In</small><b>{% if last_login %}{{ last_login.timestamp.strftime('%d %b %Y, %H:%M') }} UTC{% else %}Current session{% endif %}</b></div>
-        <div class="detail-box"><small>Security Events</small><b>{{ total_events }} logged</b></div>
-        <div class="detail-box"><small>Password Updated</small><b>{% if last_pw_event %}{{ last_pw_event.timestamp.strftime('%d %b %Y') }}{% else %}At registration{% endif %}</b></div>
-        <div class="detail-box"><small>Audit Integrity</small><b>{{ 'SHA-256 Verified ✓' if chain_ok else 'Check Audit Trail' }}</b></div>
-      </div>
-
-      <form method="post" class="form-stack" style="margin-top:18px">
+      <form method="post" class="form-stack">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="form_type" value="profile">
         <label>Full name
@@ -71,13 +49,8 @@
     </div>
 
     <div class="profile-tab-panel" data-profile-panel="security">
-      <div class="panel-heading"><div><h2>Change password &amp; protections</h2><p>Use a strong password of at least 10 characters</p></div></div>
-      <div class="security-checks-grid">
-        <div class="sec-check-item"><span>✓</span><div><b>Server-Side Sessions</b><small>HTTP-only, SameSite cookies active</small></div></div>
-        <div class="sec-check-item"><span>✓</span><div><b>CSRF Guard</b><small>All state-changing forms protected</small></div></div>
-        <div class="sec-check-item"><span>✓</span><div><b>Email Recovery</b><small>Single-use 30-min reset tokens</small></div></div>
-      </div>
-      <form method="post" class="form-stack" style="margin-top:16px">
+      <div class="panel-heading"><div><h2>Change password</h2><p>Use a strong password of at least 10 characters</p></div></div>
+      <form method="post" class="form-stack">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="form_type" value="password">
         <label>Current password
@@ -120,18 +93,14 @@
           <button type="submit" class="btn btn-danger-ghost btn-xs" {% if active_shares_granted == 0 %}disabled{% endif %}>Revoke all shares</button>
         </form>
       </div>
-      <div class="pref-row">
-        <div><b>Audit trail export</b><small>Download a CSV copy of your account and document security events</small></div>
-        <a class="btn btn-outline btn-xs" href="{{ url_for('main.export_audit') }}">↓ Download CSV</a>
-      </div>
     </div>
 
     <div class="profile-tab-panel" data-profile-panel="activity">
-      <div class="panel-heading"><div><h2>Recent account security</h2><p>Your latest {{ recent_security|length }} verified actions</p></div><a class="text-link" href="{{ url_for('main.audit') }}">Full trail →</a></div>
+      <div class="panel-heading"><div><h2>Recent account security</h2><p>Your latest verified actions</p></div><a class="text-link" href="{{ url_for('main.audit') }}">Full trail →</a></div>
       {% if recent_security %}
       <div class="activity-list">
         {% for ev in recent_security %}
-        <div class="activity-row"><span class="activity-dot"></span><div><b>{{ ev.action.replace('_',' ')|title }}</b><small>{{ ev.details }}</small></div><span class="event-tag">{{ ev.action }}</span><time>{{ ev.timestamp.strftime('%d %b, %H:%M') }}</time></div>
+        <div class="activity-row"><span class="activity-dot"></span><div><b>{{ ev.action.replace('_',' ')|title }}</b><small>{{ ev.details }}</small></div><time>{{ ev.timestamp.strftime('%d %b, %H:%M') }}</time></div>
         {% endfor %}
       </div>
       {% else %}
