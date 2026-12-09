@@ -63,6 +63,14 @@ def dashboard():
         Permission.revoked.is_(False),
     ).all()
     active_shares = sum(1 for p in owned_shares if not p.is_expired)
+    owned_ids = [d.id for d in owned_docs]
+    total_views = (
+        AuditLog.query.filter(
+            AuditLog.document_id.in_(owned_ids),
+            AuditLog.action.in_(['VIEW', 'DOWNLOAD']),
+        ).count()
+        if owned_ids else 0
+    )
     recent = owned_docs[:6]
     recent_events = AuditLog.query.filter_by(actor_id=current_user.id).order_by(AuditLog.id.desc()).limit(6).all()
     return render_template(
@@ -70,6 +78,7 @@ def dashboard():
         owned=owned,
         shared=shared,
         active_shares=active_shares,
+        total_views=total_views,
         total_kb=total_kb,
         storage_pct=storage_pct,
         pdf_count=pdf_count,

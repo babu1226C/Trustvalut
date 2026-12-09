@@ -21,6 +21,12 @@
   {% if rows %}
   <div class="table-toolbar">
     <input type="search" class="search-input" placeholder="Search by actor, document, or details..." data-table-search="audit-table" data-count-target="audit-count" data-count-label="event(s)">
+    <div class="audit-date-filters">
+      <input type="date" id="audit-start" class="date-input" aria-label="Start date" title="Start date">
+      <span>to</span>
+      <input type="date" id="audit-end" class="date-input" aria-label="End date" title="End date">
+      <button type="button" class="btn btn-outline btn-xs" id="audit-date-clear">Clear</button>
+    </div>
     <div class="filter-pills" data-table-filter="audit-table">
       <button type="button" class="filter-pill active" data-filter="all">All</button>
       <button type="button" class="filter-pill" data-filter="UPLOAD">Upload</button>
@@ -36,7 +42,7 @@
       <thead><tr><th>DATE &amp; TIME</th><th>ACTOR</th><th>ACTION</th><th>DOCUMENT</th><th>DETAILS</th></tr></thead>
       <tbody>
         {% for row in rows %}
-        <tr data-kind="{{ row.action }}" data-search="{{ (row.actor.name if row.actor else 'System')|lower }} {{ row.action|lower }} {{ (row.document.original_name if row.document else '')|lower }} {{ row.details|lower }}">
+        <tr data-kind="{{ row.action }}" data-date="{{ row.timestamp.strftime('%Y-%m-%d') }}" data-search="{{ (row.actor.name if row.actor else 'System')|lower }} {{ row.action|lower }} {{ (row.document.original_name if row.document else '')|lower }} {{ row.details|lower }}">
           <td class="nowrap">{{ row.timestamp.strftime('%d %b %Y, %H:%M:%S') }}</td>
           <td>{{ row.actor.name if row.actor else 'System' }}</td>
           <td><span class="event-tag">{{ row.action.replace('_',' ')|title }}</span></td>

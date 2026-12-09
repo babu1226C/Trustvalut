@@ -92,7 +92,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Live table search and category filter
+  // Live table, grid & date-range filter
   const applyTableFilters = tableId => {
     const table = document.getElementById(tableId);
     if (!table) return;
@@ -100,16 +100,29 @@ document.addEventListener('DOMContentLoaded', () => {
     const activePill = document.querySelector(`[data-table-filter="${tableId}"] .filter-pill.active`);
     const query = (searchInput?.value || '').trim().toLowerCase();
     const kind = activePill?.dataset.filter || 'all';
+    const startDate = tableId === 'audit-table' ? (document.getElementById('audit-start')?.value || '') : '';
+    const endDate = tableId === 'audit-table' ? (document.getElementById('audit-end')?.value || '') : '';
     let visible = 0;
     table.querySelectorAll('tbody tr').forEach(row => {
       const hay = row.dataset.search || row.textContent.toLowerCase();
       const rowKind = row.dataset.kind || '';
+      const rowDate = row.dataset.date || '';
       const matchSearch = !query || hay.includes(query);
       const matchKind = kind === 'all' || rowKind === kind;
-      const show = matchSearch && matchKind;
+      const matchStart = !startDate || (rowDate && rowDate >= startDate);
+      const matchEnd = !endDate || (rowDate && rowDate <= endDate);
+      const show = matchSearch && matchKind && matchStart && matchEnd;
       row.style.display = show ? '' : 'none';
       if (show) visible += 1;
     });
+    if (tableId === 'docs-table') {
+      document.querySelectorAll('#docs-grid .doc-card').forEach(card => {
+        const hay = card.dataset.search || '';
+        const cardKind = card.dataset.kind || '';
+        const show = (!query || hay.includes(query)) && (kind === 'all' || cardKind === kind);
+        card.style.display = show ? '' : 'none';
+      });
+    }
     const countId = searchInput?.dataset.countTarget;
     const countLabel = searchInput?.dataset.countLabel || 'item(s)';
     if (countId) {
@@ -117,6 +130,39 @@ document.addEventListener('DOMContentLoaded', () => {
       if (el) el.textContent = `${visible} ${countLabel}`;
     }
   };
+
+  document.getElementById('audit-start')?.addEventListener('change', () => applyTableFilters('audit-table'));
+  document.getElementById('audit-end')?.addEventListener('change', () => applyTableFilters('audit-table'));
+  document.getElementById('audit-date-clear')?.addEventListener('click', () => {
+    const s = document.getElementById('audit-start');
+    const e = document.getElementById('audit-end');
+    if (s) s.value = '';
+    if (e) e.value = '';
+    applyTableFilters('audit-table');
+  });
+
+  // My Documents Grid / Table view switcher
+  const docsGrid = document.getElementById('docs-grid');
+  const docsTableWrap = document.getElementById('docs-table-wrap');
+  document.querySelectorAll('[data-docs-view]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.docsView;
+      document.querySelectorAll('[data-docs-view]').forEach(b => b.classList.toggle('active', b === btn));
+      if (docsGrid) docsGrid.hidden = mode !== 'grid';
+      if (docsTableWrap) docsTableWrap.hidden = mode !== 'table';
+    });
+  });
+
+  // Profile left-sidebar tab switcher
+  const profileTabs = document.querySelectorAll('[data-profile-tab]');
+  const profilePanels = document.querySelectorAll('[data-profile-panel]');
+  profileTabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      const target = tab.dataset.profileTab;
+      profileTabs.forEach(t => t.classList.toggle('active', t === tab));
+      profilePanels.forEach(p => p.classList.toggle('active', p.dataset.profilePanel === target));
+    });
+  });
 
   document.querySelectorAll('[data-table-search]').forEach(input => {
     input.addEventListener('input', () => applyTableFilters(input.dataset.tableSearch));

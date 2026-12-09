@@ -124,9 +124,10 @@ def login():
     if request.method == 'POST':
         email = request.form.get('email', '').strip().lower()
         password = request.form.get('password', '')
+        remember = bool(request.form.get('remember'))
         user = User.query.filter_by(email=email).first()
         if user and user.check_password(password):
-            login_user(user, fresh=True)
+            login_user(user, remember=remember, fresh=True)
             append_audit(user.id, 'LOGIN', details='Successful login')
             db.session.commit()
             flash('Welcome back.', 'success')

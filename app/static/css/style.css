@@ -231,4 +231,71 @@ html{scroll-behavior:smooth}
 @media(max-width:1050px){.dash-kpi-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){.dash-kpi-grid{grid-template-columns:1fr}}
 
+/* Top-Navbar Workspace Shell */
+.app-shell-top{position:relative;min-height:100vh;display:flex;flex-direction:column}
+.workspace-navbar{position:sticky;top:0;z-index:25;height:68px;padding:0 max(calc((100vw - 1220px)/2),24px);background:rgba(15,23,42,.92);backdrop-filter:blur(16px);border-bottom:1px solid rgba(255,255,255,.1);display:flex;align-items:center;justify-content:space-between;gap:18px;color:#e2e8f0}
+.brand-light{color:#fff}
+.brand-mark.gold{background:linear-gradient(145deg,#f59e0b,#d97706);box-shadow:0 5px 14px rgba(245,158,11,.35);font-size:17px}
+.workspace-nav-links{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.workspace-nav-links a{padding:8px 14px;border-radius:9px;font-size:13px;font-weight:600;color:#cbd5e1;transition:.16s ease}
+.workspace-nav-links a:hover{color:#fff;background:rgba(255,255,255,.08)}
+.workspace-nav-links a.active{color:#fff;background:rgba(57,120,255,.28);box-shadow:inset 0 0 0 1px rgba(116,178,255,.35)}
+.workspace-nav-right{display:flex;align-items:center;gap:10px}
+.nav-icon-btn{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.16);color:#fff}
+.nav-user-chip{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#fff;padding:5px 12px 5px 6px;border-radius:999px}
+.nav-user-chip b,.nav-user-chip small{color:#e2e8f0}
+.nav-user-chip.active{border-color:#60a5fa;background:rgba(57,120,255,.25)}
+.nav-logout-btn{background:rgba(239,68,68,.14);border:1px solid rgba(248,113,113,.3);color:#fecaca;border-radius:9px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;transition:.16s}
+.nav-logout-btn:hover{background:rgba(239,68,68,.28);color:#fff}
+
+.main-area-wide{position:relative;z-index:1;flex:1;display:flex;flex-direction:column}
+.workspace-subbar{max-width:1220px;width:100%;margin:16px auto 0;padding:0 24px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.page-content.wide{max-width:1220px;width:100%;margin:0 auto;padding:18px 24px 38px;flex:1}
+
+/* Login checklist & Remember Me */
+.auth-check-list{list-style:none;padding:0;margin:12px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:12px;color:#d8e7ff}
+.remember-row{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;font-size:12px!important;font-weight:500!important;color:var(--muted);cursor:pointer}
+.remember-row input{width:auto!important;margin:0}
+
+/* Dashboard Security Status Card */
+.security-status-card{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px 26px}
+.security-shield-badge{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;font-size:28px;font-weight:900;margin-bottom:14px;background:linear-gradient(135deg,#18a77a,#28d19c);color:#fff;box-shadow:0 12px 28px rgba(24,167,122,.28)}
+.security-status-card.warn .security-shield-badge{background:linear-gradient(135deg,#d74b58,#f43f5e);box-shadow:0 12px 28px rgba(215,75,88,.28)}
+.security-status-card h2{margin:0 0 8px}
+.security-status-card p{margin:0;color:var(--muted);font-size:13px;line-height:1.6;max-width:340px}
+
+/* My Documents Grid / Table Switcher */
+.view-switcher{display:inline-flex;background:rgba(255,255,255,.72);border:1px solid var(--line);border-radius:10px;padding:3px}
+.view-btn{border:0;background:transparent;padding:6px 12px;border-radius:7px;font-size:12px;font-weight:700;color:var(--muted);cursor:pointer;transition:.15s}
+.view-btn.active{background:var(--blue);color:#fff}
+[data-theme="dark"] .view-switcher{background:rgba(14,24,48,.78)}
+
+.docs-card-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.doc-card{background:rgba(255,255,255,.75);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px;transition:transform .18s ease,border-color .18s ease}
+.doc-card:hover{transform:translateY(-3px);border-color:rgba(57,120,255,.45)}
+.doc-card-badge{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;font-weight:800;font-size:12px;color:#fff;background:#3978ff}
+.doc-card-badge.pdf{background:linear-gradient(135deg,#ef4444,#dc2626)}
+.doc-card-badge.doc{background:linear-gradient(135deg,#2563eb,#3b82f6)}
+.doc-card-badge.img{background:linear-gradient(135deg,#10b981,#059669)}
+.doc-card h3{margin:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.doc-card-meta{font-size:12px;color:var(--muted)}
+.doc-card-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:6px;border-top:1px solid var(--line)}
+[data-theme="dark"] .doc-card{background:rgba(15,24,46,.76)}
+
+/* Audit Date Filters */
+.audit-date-filters{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.date-input{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12px}
+
+/* Profile Tabbed Settings */
+.profile-settings-shell{display:grid;grid-template-columns:230px 1fr;gap:24px;padding:24px}
+.profile-tabs{display:flex;flex-direction:column;gap:6px;border-right:1px solid var(--line);padding-right:18px}
+.profile-tab{text-align:left;padding:11px 14px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-weight:700;font-size:13px;cursor:pointer;transition:.16s}
+.profile-tab:hover{background:rgba(57,120,255,.08);color:var(--ink)}
+.profile-tab.active{background:linear-gradient(110deg,#2459e8,#3979ff);color:#fff}
+.profile-tab-panel{display:none}
+.profile-tab-panel.active{display:block;animation:fadeSlide .2s ease}
+
+@media(max-width:960px){.workspace-navbar{height:auto;padding:12px 16px;flex-wrap:wrap}.docs-card-grid{grid-template-columns:1fr 1fr}.profile-settings-shell{grid-template-columns:1fr}.profile-tabs{flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--line);padding-right:0;padding-bottom:12px}}
+@media(max-width:600px){.docs-card-grid{grid-template-columns:1fr}.nav-user-chip span:not(.avatar){display:none}}
+
 

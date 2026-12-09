@@ -1,10 +1,16 @@
 {% extends 'base.html' %}{% block title %}My documents — TrustVault{% endblock %}{% block crumb %}My documents{% endblock %}{% block page_bg %}images/dashboard-hero.jpg{% endblock %}{% block content %}
 <div class="page-heading">
-  <div><div class="eyebrow">YOUR FILE LIBRARY</div><h1>My documents</h1><p>{{ subtitle }}</p></div>
-  <a class="btn btn-primary" href="{{ url_for('main.upload') }}">＋ Upload document</a>
+  <div><div class="eyebrow">YOUR FILE LIBRARY</div><h1>My Documents</h1><p>{{ subtitle }}</p></div>
+  <div class="action-group">
+    <div class="view-switcher" role="group" aria-label="Layout view">
+      <button type="button" class="view-btn active" data-docs-view="grid">▦ Grid</button>
+      <button type="button" class="view-btn" data-docs-view="table">☰ Table</button>
+    </div>
+    <a class="btn btn-primary" href="{{ url_for('main.upload') }}">＋ Upload document</a>
+  </div>
 </div>
 <div class="page-art-strip">
-  <img src="{{ url_for('static', filename='images/dashboard-hero.jpg', v='20261208c') }}" alt="Secure document library illustration">
+  <img src="{{ url_for('static', filename='images/dashboard-hero.jpg', v='20261209c') }}" alt="Secure document library illustration">
   <span>One private library for the files you own. Search, preview, or share with precision.</span>
 </div>
 <section class="panel table-panel">
@@ -22,7 +28,29 @@
       <button type="button" class="filter-pill" data-filter="img">Images</button>
     </div>
   </div>
-  <div class="table-wrap">
+
+  <div class="docs-card-grid" id="docs-grid">
+    {% for doc in docs %}
+    {% set ext = doc.original_name.rsplit('.',1)[-1]|lower %}
+    {% set kind = 'pdf' if ext == 'pdf' else ('img' if ext in ['png','jpg','jpeg'] else 'doc') %}
+    <article class="doc-card" data-kind="{{ kind }}" data-search="{{ doc.original_name|lower }}">
+      <div class="doc-card-badge {{ kind }}">{{ ext[:4]|upper }}</div>
+      <h3 title="{{ doc.original_name }}">{{ doc.original_name }}</h3>
+      <div class="doc-card-meta">{{ (doc.size_bytes / 1024)|round(1) }} KB · {{ doc.created_at.strftime('%b %d, %Y') }}</div>
+      <div class="doc-card-actions">
+        <button type="button" class="btn btn-outline btn-xs" data-preview-url="{{ url_for('main.view_document', document_id=doc.id) }}" data-preview-name="{{ doc.original_name }}">◉ View</button>
+        <a class="btn btn-outline btn-xs" href="{{ url_for('main.share', document_id=doc.id) }}">⚿ Share</a>
+        <button type="button" class="btn btn-outline btn-xs" data-copy-url="{{ url_for('main.view_document', document_id=doc.id, _external=True) }}">Copy</button>
+        <form method="post" action="{{ url_for('main.delete_document', document_id=doc.id) }}" data-confirm="Delete this document? Active shares will also be revoked.">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-danger-ghost btn-xs" type="submit" title="Delete">✕</button>
+        </form>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+
+  <div class="table-wrap" id="docs-table-wrap" hidden>
     <table id="docs-table">
       <thead><tr><th>DOCUMENT</th><th>UPLOADED</th><th>SIZE</th><th>STATUS</th><th class="right">ACTIONS</th></tr></thead>
       <tbody>

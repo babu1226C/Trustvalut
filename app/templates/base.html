@@ -12,38 +12,35 @@
       } catch(e) {}
     })();
   </script>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261209b') }}">
-  <script defer src="{{ url_for('static', filename='js/app.js', v='20261209b') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261209c') }}">
+  <script defer src="{{ url_for('static', filename='js/app.js', v='20261209c') }}"></script>
 </head>
 <body>
 {% set active_page_bg %}{% block page_bg %}images/auth-stage-bg.jpg{% endblock %}{% endset %}
 {% if current_user.is_authenticated %}
-<div class="app-shell">
+<div class="app-shell-top">
   <div class="page-backdrop" style="--page-bg: url('{{ url_for('static', filename=active_page_bg|trim) }}');" aria-hidden="true"></div>
-  <aside class="sidebar">
-    <a class="brand" href="{{ url_for('main.dashboard') }}"><span class="brand-mark">⬡</span> TrustVault</a>
-    <div class="side-label">WORKSPACE</div>
-    <nav class="side-nav">
-      <a class="{{ 'active' if request.endpoint == 'main.dashboard' else '' }}" href="{{ url_for('main.dashboard') }}"><span>⌂</span> Dashboard</a>
-      <a class="{{ 'active' if request.endpoint in ['main.documents','main.upload'] else '' }}" href="{{ url_for('main.documents') }}"><span>▤</span> My Documents</a>
-      <a class="{{ 'active' if request.endpoint == 'main.shared' else '' }}" href="{{ url_for('main.shared') }}"><span>♧</span> Shared With Me</a>
-      <a class="{{ 'active' if request.endpoint in ['main.manage_access', 'main.share'] else '' }}" href="{{ url_for('main.manage_access') }}"><span>⚿</span> Manage Access</a>
-      <a class="{{ 'active' if request.endpoint == 'main.audit' else '' }}" href="{{ url_for('main.audit') }}"><span>◷</span> Audit Trail</a>
-      <a class="{{ 'active' if request.endpoint == 'main.profile' else '' }}" href="{{ url_for('main.profile') }}"><span>◎</span> Profile</a>
+  <header class="workspace-navbar">
+    <a class="brand brand-light" href="{{ url_for('main.dashboard') }}"><span class="brand-mark gold">🛡</span> TrustVault</a>
+    <nav class="workspace-nav-links">
+      <a class="{{ 'active' if request.endpoint == 'main.dashboard' else '' }}" href="{{ url_for('main.dashboard') }}">Dashboard</a>
+      <a class="{{ 'active' if request.endpoint in ['main.documents','main.upload'] else '' }}" href="{{ url_for('main.documents') }}">My Documents</a>
+      <a class="{{ 'active' if request.endpoint == 'main.shared' else '' }}" href="{{ url_for('main.shared') }}">Shared With Me</a>
+      <a class="{{ 'active' if request.endpoint in ['main.manage_access', 'main.share'] else '' }}" href="{{ url_for('main.manage_access') }}">Manage Access</a>
+      <a class="{{ 'active' if request.endpoint == 'main.audit' else '' }}" href="{{ url_for('main.audit') }}">Audit Logs</a>
     </nav>
-    <div class="sidebar-bottom"><div class="secure-note"><span class="secure-icon">♢</span><b>Your files. Your control.</b><small>Private by default. Permission checked on every request.</small></div>
-      <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="nav-logout">↪ &nbsp; Sign out</button></form>
+    <div class="workspace-nav-right">
+      <button type="button" class="theme-toggle nav-icon-btn" data-theme-toggle aria-label="Toggle color theme" title="Toggle dark/light theme">◐</button>
+      <a class="user-chip nav-user-chip {{ 'active' if request.endpoint == 'main.profile' else '' }}" href="{{ url_for('main.profile') }}"><span class="avatar">{{ current_user.name[:1]|upper }}</span><span><b>{{ current_user.name }}</b><small>{{ current_user.role|capitalize }}</small></span></a>
+      <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="nav-logout-btn" title="Sign out">↪ Sign out</button></form>
     </div>
-  </aside>
-  <main class="main-area">
-    <header class="topbar">
+  </header>
+  <main class="main-area-wide">
+    <div class="workspace-subbar">
       <div class="crumb">Workspace <span>/</span> {% block crumb %}Overview{% endblock %}</div>
-      <div class="topbar-right">
-        <button type="button" class="theme-toggle" data-theme-toggle aria-label="Toggle color theme" title="Toggle dark/light theme">◐</button>
-        <a class="user-chip" href="{{ url_for('main.profile') }}"><span class="avatar">{{ current_user.name[:1]|upper }}</span><span><b>{{ current_user.name }}</b><small>{{ current_user.role|capitalize }}</small></span></a>
-      </div>
-    </header>
-    <div class="page-content">
+      <span class="private-pill">Private by default · Server-checked ACL</span>
+    </div>
+    <div class="page-content wide">
       {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="flash-stack">{% for category, message in messages %}<div class="flash {{ category }}"><span>{{ message }}</span><button type="button" class="flash-close" aria-label="Dismiss">×</button></div>{% endfor %}</div>{% endif %}{% endwith %}
       {% block content %}{% endblock %}
     </div>
