@@ -338,16 +338,17 @@ def export_audit():
     rows = _visible_audit_rows(limit=1000)
     buf = io.StringIO()
     writer = csv.writer(buf)
-    writer.writerow(['ID', 'Timestamp (UTC)', 'Actor', 'Action', 'Document', 'Details', 'Entry Hash'])
+    writer.writerow(['ID', 'Date', 'Time (UTC)', 'Actor Name', 'Actor Email', 'Action', 'Document', 'Details'])
     for row in rows:
         writer.writerow([
             row.id,
-            row.timestamp.strftime('%Y-%m-%d %H:%M:%S'),
+            row.timestamp.strftime('%d %b %Y'),
+            row.timestamp.strftime('%H:%M:%S'),
             _csv_safe(row.actor.name if row.actor else 'System'),
+            _csv_safe(row.actor.email if row.actor else ''),
             _csv_safe(row.action),
             _csv_safe(row.document.original_name if row.document else ''),
             _csv_safe(row.details),
-            row.entry_hash,
         ])
     return Response(
         buf.getvalue(),

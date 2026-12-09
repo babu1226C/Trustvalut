@@ -122,6 +122,8 @@ def test_audit_export_csv_and_profile_update(client, helpers):
     export = client.get('/audit/export')
     assert export.status_code == 200
     assert 'text/csv' in export.content_type
+    assert b'Date,Time (UTC),Actor Name,Actor Email,Action,Document,Details' in export.data
+    assert b'Entry Hash' not in export.data
     assert b'UPLOAD' in export.data
 
     res = client.post('/profile', data={'form_type': 'profile', 'name': 'Owner Updated'}, follow_redirects=True)

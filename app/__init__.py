@@ -23,7 +23,7 @@ def create_app(test_config=None):
         SQLALCHEMY_DATABASE_URI=os.getenv('DATABASE_URL', 'sqlite:///trustvault.db'),
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
         UPLOAD_FOLDER=os.path.abspath(os.getenv('UPLOAD_FOLDER', os.path.join(app.instance_path, 'private_uploads'))),
-        MAX_CONTENT_LENGTH=int(os.getenv('MAX_CONTENT_LENGTH', 10 * 1024 * 1024)),
+        MAX_CONTENT_LENGTH=int(os.getenv('MAX_CONTENT_LENGTH', 15 * 1024 * 1024)),
         SESSION_TYPE='sqlalchemy',
         SESSION_PERMANENT=True,
         SESSION_USE_SIGNER=True,
@@ -68,7 +68,7 @@ def create_app(test_config=None):
     @app.errorhandler(413)
     def too_large(_):
         from flask import flash, redirect, url_for
-        flash('That file is too large. The maximum upload size is 10 MB.', 'error')
+        flash('That file is too large. The maximum upload size is 15 MB.', 'error')
         return redirect(url_for('main.upload'))
 
     @app.errorhandler(403)

@@ -40,9 +40,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (fileInput.files && fileInput.files.length) {
       const f = fileInput.files[0];
       const kb = (f.size / 1024).toFixed(1);
-      const tooBig = f.size > 10 * 1024 * 1024;
+      const tooBig = f.size > 15 * 1024 * 1024;
       selectedFile.textContent = tooBig
-        ? `${f.name} · ${kb} KB (exceeds 10 MB limit)`
+        ? `${f.name} · ${kb} KB (exceeds 15 MB limit)`
         : `${f.name} · ${kb} KB`;
       selectedFile.style.color = tooBig ? '#d74b58' : '';
     } else {
