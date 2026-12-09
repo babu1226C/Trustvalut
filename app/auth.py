@@ -72,12 +72,12 @@ def _send_reset_email(recipient: str, reset_url: str) -> bool:
 
     try:
         if use_ssl:
-            with smtplib.SMTP_SSL(mail_server, mail_port, timeout=10) as smtp:
+            with smtplib.SMTP_SSL(mail_server, mail_port, timeout=3) as smtp:
                 if mail_user and mail_pass:
                     smtp.login(mail_user, mail_pass)
                 smtp.send_message(msg)
         else:
-            with smtplib.SMTP(mail_server, mail_port, timeout=10) as smtp:
+            with smtplib.SMTP(mail_server, mail_port, timeout=3) as smtp:
                 if use_tls:
                     smtp.starttls()
                 if mail_user and mail_pass:

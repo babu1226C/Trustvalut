@@ -1,1 +1,1 @@
-web: gunicorn run:app
+web: gunicorn --threads 4 run:app
