@@ -12,7 +12,7 @@ def append_audit(actor_id, action, document_id=None, details=''):
     previous = AuditLog.query.order_by(AuditLog.id.desc()).first()
     previous_hash = previous.entry_hash if previous else GENESIS
     from .models import utcnow
-    timestamp = utcnow()
+    timestamp = utcnow().astimezone(timezone.utc)
     payload = {
         'actor_id': actor_id,
         'action': action,
@@ -25,6 +25,7 @@ def append_audit(actor_id, action, document_id=None, details=''):
     db.session.add(AuditLog(actor_id=actor_id, action=action, document_id=document_id,
                             details=details or '', timestamp=timestamp,
                             previous_hash=previous_hash, entry_hash=entry_hash))
+    db.session.flush()
 
 
 def verify_audit_chain():
@@ -33,6 +34,8 @@ def verify_audit_chain():
         timestamp = row.timestamp
         if timestamp.tzinfo is None:
             timestamp = timestamp.replace(tzinfo=timezone.utc)
+        else:
+            timestamp = timestamp.astimezone(timezone.utc)
         payload = {
             'actor_id': row.actor_id,
             'action': row.action,

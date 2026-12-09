@@ -326,7 +326,7 @@ def delete_document(document_id):
 def _visible_audit_rows(limit=300):
     if is_admin():
         return AuditLog.query.order_by(AuditLog.id.desc()).limit(limit).all()
-    owned_ids = db.session.query(Document.id).filter_by(owner_id=current_user.id).subquery()
+    owned_ids = db.select(Document.id).where(Document.owner_id == current_user.id)
     return AuditLog.query.filter(
         (AuditLog.document_id.in_(owned_ids)) | (AuditLog.actor_id == current_user.id)
     ).order_by(AuditLog.id.desc()).limit(limit).all()
