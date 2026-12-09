@@ -76,6 +76,7 @@ def test_non_owner_cannot_share_revoke_or_delete(client, helpers):
     client.post('/logout')
     helpers['login'](client, 'viewer@example.test', 'ViewerPassword123!')
     assert client.get(f'/documents/{doc_id}/share').status_code == 403
+    assert client.post('/access', data={'document_id': doc_id, 'email': 'stranger@example.test', 'level': 'view'}).status_code == 403
     assert client.post(f'/documents/{doc_id}/revoke/3').status_code == 403
     assert client.post(f'/documents/{doc_id}/delete').status_code == 403
 
