@@ -202,6 +202,33 @@ document.addEventListener('DOMContentLoaded', () => {
   modal?.addEventListener('click', e => { if (e.target === modal) closeModal(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && modal && !modal.hidden) closeModal(); });
 
+  // Landing interactive architecture tabs
+  const showcaseTabs = document.querySelectorAll('[data-showcase-tab]');
+  const showcasePanels = document.querySelectorAll('[data-showcase-panel]');
+  showcaseTabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      const target = tab.dataset.showcaseTab;
+      showcaseTabs.forEach(t => t.classList.toggle('active', t === tab));
+      showcasePanels.forEach(p => p.classList.toggle('active', p.dataset.showcasePanel === target));
+    });
+  });
+
+  // Scroll-reveal animation for landing sections
+  const revealEls = document.querySelectorAll('.reveal');
+  if (revealEls.length && 'IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12 });
+    revealEls.forEach(el => observer.observe(el));
+  } else {
+    revealEls.forEach(el => el.classList.add('visible'));
+  }
+
   // Full-screen workspace/public page backdrop subtle parallax
   const pageBackdrop = document.querySelector('.page-backdrop');
   if (pageBackdrop) {
