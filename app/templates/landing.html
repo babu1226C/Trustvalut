@@ -1,6 +1,10 @@
 {% extends 'base.html' %}{% block title %}TrustVault — Share with confidence{% endblock %}
-{% block page_bg %}images/landing-hero.jpg{% endblock %}
+{% block page_bg %}images/auth-stage-bg.jpg{% endblock %}
 {% block public_content %}
+<div class="auth-stage landing-stage">
+  <canvas class="auth-bg-canvas" id="auth-bg-canvas" aria-hidden="true"></canvas>
+  <div class="auth-aurora auth-aurora-1" aria-hidden="true"></div>
+  <div class="auth-aurora auth-aurora-2" aria-hidden="true"></div>
 <section class="hero" data-landing-view="overview">
   <div class="hero-copy reveal">
     <div class="eyebrow"><span class="pulse"></span> PRIVATE DOCUMENT VAULT</div>
@@ -17,7 +21,7 @@
     </div>
   </div>
   <div class="hero-art hero-art-interactive reveal" data-parallax-panel>
-    <img class="auth-bg-art" src="{{ url_for('static', filename='images/landing-showcase.jpg', v='20261209a') }}" alt="TrustVault shield protecting shared documents">
+    <img class="auth-bg-art" src="{{ url_for('static', filename='images/vault-panel-bg.jpg', v='20261210c') }}" alt="TrustVault shield protecting shared documents">
     <div class="auth-spotlight" aria-hidden="true"></div>
     <div class="hero-badges" data-parallax-layer="14">
       <span class="hero-badge"><span class="vault-dot mint"></span> Encrypted Storage</span>
@@ -90,4 +94,5 @@
   </div>
   <a class="btn btn-light" href="{{ url_for('auth.register') }}">Create your vault →</a>
 </section>
+</div>
 {% endblock %}

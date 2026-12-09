@@ -304,9 +304,10 @@ html{scroll-behavior:smooth}
 .public-nav .brand{flex-shrink:0;white-space:nowrap}
 .public-nav-links{gap:20px;flex-wrap:nowrap}
 .public-nav-links a,.public-nav-links button{white-space:nowrap;flex-shrink:0}
-.page-backdrop{filter:brightness(1.08) contrast(1.04) saturate(1.12)}
-.page-backdrop::after{background:linear-gradient(135deg,rgba(244,248,255,.68),rgba(232,240,254,.56))}
-[data-theme="dark"] .page-backdrop::after{background:linear-gradient(135deg,rgba(7,14,34,.72),rgba(11,22,48,.62))}
+.page-backdrop{filter:brightness(1.36) contrast(1.04) saturate(1.18)}
+.page-backdrop::after{background:linear-gradient(135deg,rgba(248,251,255,.42),rgba(236,243,255,.34))}
+[data-theme="dark"] .page-backdrop{filter:brightness(1.05) contrast(1.06) saturate(1.15)}
+[data-theme="dark"] .page-backdrop::after{background:linear-gradient(135deg,rgba(7,14,34,.58),rgba(11,22,48,.50))}
 .hero-copy{background:rgba(255,255,255,.80);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.82);border-radius:24px;padding:34px;box-shadow:0 20px 50px rgba(18,32,68,.10)}
 .floating-card{left:16px;bottom:16px;right:auto;max-width:calc(100% - 32px)}
 .hero-lead{color:#41506b}
@@ -325,6 +326,8 @@ html.js-landing-tabs .cta-band[data-landing-view].active{display:flex;margin-top
 .section-back-wrap{display:flex;justify-content:center;margin-bottom:18px}
 .section-back-wrap.left{justify-content:flex-start;margin-bottom:14px}
 .cta-band .btn-outline{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.35);color:#fff}
+.landing-stage{min-height:calc(100vh - 140px);padding-bottom:24px}
+.landing-stage .hero,.landing-stage .feature-section,.landing-stage .workflow-section,.landing-stage .cta-band{position:relative;z-index:2}
 
 
 
