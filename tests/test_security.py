@@ -256,3 +256,91 @@ def test_expanded_file_and_image_types_upload_and_share(client, helpers):
     helpers['login'](client, 'viewer@example.test', 'ViewerPassword123!')
     assert client.get(f'/documents/{doc_id}/view').status_code == 200
     assert client.get(f'/documents/{doc_id}/download').status_code == 403
+
+
+def test_oversized_upload_is_rejected(tmp_path):
+    from app import create_app
+    from app.models import User
+    upload_dir = tmp_path / 'private_413'
+    upload_dir.mkdir()
+    small_app = create_app({
+        'TESTING': True,
+        'WTF_CSRF_ENABLED': False,
+        'SECRET_KEY': 'test-secret-key',
+        'SQLALCHEMY_DATABASE_URI': 'sqlite://',
+        'UPLOAD_FOLDER': str(upload_dir),
+        'SESSION_TYPE': 'filesystem',
+        'MAX_CONTENT_LENGTH': 64,
+    })
+    with small_app.app_context():
+        user = User(name='Limit User', email='limit@example.test')
+        user.set_password('LimitPassword123!')
+        db.session.add(user)
+        db.session.commit()
+
+    c = small_app.test_client()
+    c.post('/login', data={'email': 'limit@example.test', 'password': 'LimitPassword123!'})
+    import io
+    resp = c.post(
+        '/documents/upload',
+        data={'file': (io.BytesIO(b'A' * 256), 'too_big.txt')},
+        content_type='multipart/form-data',
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert b'That file is too large' in resp.data
+    with small_app.app_context():
+        assert Document.query.count() == 0
+
+
+def test_csrf_protection_and_security_headers(tmp_path):
+    from app import create_app
+    upload_dir = tmp_path / 'private_csrf'
+    upload_dir.mkdir()
+    csrf_app = create_app({
+        'TESTING': True,
+        'WTF_CSRF_ENABLED': True,
+        'SECRET_KEY': 'test-secret-key',
+        'SQLALCHEMY_DATABASE_URI': 'sqlite://',
+        'UPLOAD_FOLDER': str(upload_dir),
+        'SESSION_TYPE': 'filesystem',
+    })
+    c = csrf_app.test_client()
+    login_page = c.get('/login')
+    assert login_page.status_code == 200
+    assert login_page.headers.get('X-Frame-Options') == 'DENY'
+    assert login_page.headers.get('X-Content-Type-Options') == 'nosniff'
+
+    csrf_fail = c.post('/login', data={'email': 'a@b.test', 'password': 'Password123!'})
+    assert csrf_fail.status_code == 400
+
+
+def test_audit_trail_records_all_security_actions(client, helpers):
+    doc_id = create_owner_document(client, helpers)
+    with client.application.app_context():
+        from app.models import User
+        viewer = User.query.filter_by(email='viewer@example.test').first()
+        viewer_id = viewer.id
+
+    client.post(f'/documents/{doc_id}/share', data={
+        'email': 'viewer@example.test',
+        'level': 'view',
+        'expires_in': 'never',
+    })
+    client.post('/logout')
+
+    helpers['login'](client, 'viewer@example.test', 'ViewerPassword123!')
+    assert client.get(f'/documents/{doc_id}/view').status_code == 200
+    assert client.get(f'/documents/{doc_id}/download').status_code == 403
+    client.post('/logout')
+
+    helpers['login'](client, 'owner@example.test', 'OwnerPassword123!')
+    client.post(f'/documents/{doc_id}/revoke/{viewer_id}')
+    client.post(f'/documents/{doc_id}/delete')
+    client.post('/logout')
+
+    with client.application.app_context():
+        actions = [row.action for row in AuditLog.query.order_by(AuditLog.id.asc()).all()]
+        for expected in ('LOGIN', 'UPLOAD', 'SHARE', 'VIEW', 'ACCESS_DENIED', 'REVOKE', 'DELETE', 'LOGOUT'):
+            assert expected in actions
+        assert verify_audit_chain() is True

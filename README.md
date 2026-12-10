@@ -7,7 +7,7 @@ TrustVault is a Flask + PostgreSQL-ready secure document-sharing application. It
 - Account registration and login with Werkzeug password hashing.
 - Server-side sessions using Flask-Session with SQLAlchemy storage.
 - Private file storage outside the public static directory.
-- Document upload (PDF, DOC, DOCX, TXT, PNG, JPG; 10 MB default limit).
+- Document upload (PDF, Office, TXT, CSV, archives, PNG, JPG, WEBP, GIF; 15 MB default limit).
 - Owner-only sharing, revocation and deletion.
 - View-only and Download permissions enforced on every file request.
 - No permanent public file URLs or bearer links; document routes require a logged-in session.
@@ -52,7 +52,7 @@ Set these values in `.env` or your deployment provider's environment settings:
 - `DATABASE_URL`: PostgreSQL connection string, e.g. `postgresql+psycopg://user:password@host:5432/trustvault`.
 - `UPLOAD_FOLDER`: persistent private directory mounted by your hosting provider. Do not point it at `app/static` or a public bucket.
 - `SESSION_COOKIE_SECURE=true` when deployed behind HTTPS.
-- `MAX_CONTENT_LENGTH`: upload limit in bytes (default 10 MiB).
+- `MAX_CONTENT_LENGTH`: upload limit in bytes (default 15 MiB).
 
 For a hosted service, provision a persistent PostgreSQL database and a persistent private disk/object store. Configure the app to use that disk path for `UPLOAD_FOLDER`. Never expose the storage bucket or directory publicly. If using object storage, adapt the storage adapter to use private objects and stream them only after the same authorization checks.
 

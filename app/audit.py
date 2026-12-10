@@ -1,14 +1,18 @@
 import hashlib
 import json
 from datetime import timezone
+from sqlalchemy import text
 from . import db
 from .models import AuditLog
 
 GENESIS = '0' * 64
+AUDIT_LOCK_KEY = 948271635
 
 
 def append_audit(actor_id, action, document_id=None, details=''):
     """Append one hash-linked event in the same transaction as the business action."""
+    if db.engine.dialect.name == 'postgresql':
+        db.session.execute(text('SELECT pg_advisory_xact_lock(:key)'), {'key': AUDIT_LOCK_KEY})
     previous = AuditLog.query.order_by(AuditLog.id.desc()).first()
     previous_hash = previous.entry_hash if previous else GENESIS
     from .models import utcnow
