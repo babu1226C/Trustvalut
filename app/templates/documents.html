@@ -38,9 +38,13 @@
       <h3 title="{{ doc.original_name }}">{{ doc.original_name }}</h3>
       <div class="doc-card-meta">{{ (doc.size_bytes / 1024)|round(1) }} KB · {{ doc.created_at.strftime('%b %d, %Y') }}</div>
       <div class="doc-card-actions">
+        {% if doc.is_available %}
         <button type="button" class="btn btn-outline btn-xs" data-preview-url="{{ url_for('main.view_document', document_id=doc.id) }}" data-preview-name="{{ doc.original_name }}">◉ View</button>
         <a class="btn btn-outline btn-xs" href="{{ url_for('main.share', document_id=doc.id) }}">⚿ Share</a>
         <button type="button" class="btn btn-outline btn-xs" data-copy-url="{{ url_for('main.view_document', document_id=doc.id, _external=True) }}">Copy</button>
+        {% else %}
+        <span class="revoked-tag" title="Uploaded before persistent storage was enabled">Re-upload needed</span>
+        {% endif %}
         <form method="post" action="{{ url_for('main.delete_document', document_id=doc.id) }}" data-confirm="Delete this document? Active shares will also be revoked.">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button class="btn btn-danger-ghost btn-xs" type="submit" title="Delete">✕</button>
@@ -64,10 +68,14 @@
           <td><span class="status-tag">Private by default</span></td>
           <td class="right">
             <div class="action-group">
+              {% if doc.is_available %}
               <button type="button" class="btn btn-outline btn-xs" data-preview-url="{{ url_for('main.view_document', document_id=doc.id) }}" data-preview-name="{{ doc.original_name }}">Preview</button>
               <a class="btn btn-outline btn-xs" href="{{ url_for('main.view_document', document_id=doc.id) }}" target="_blank">Tab</a>
               <a class="btn btn-outline btn-xs" href="{{ url_for('main.share', document_id=doc.id) }}">Share</a>
               <button type="button" class="btn btn-outline btn-xs" data-copy-url="{{ url_for('main.view_document', document_id=doc.id, _external=True) }}">Copy link</button>
+              {% else %}
+              <span class="revoked-tag" title="Uploaded before persistent storage was enabled">Re-upload needed</span>
+              {% endif %}
               <form method="post" action="{{ url_for('main.delete_document', document_id=doc.id) }}" data-confirm="Delete this document? Active shares will also be revoked.">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button class="btn btn-danger-ghost btn-xs" type="submit">Delete</button>

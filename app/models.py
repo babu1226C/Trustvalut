@@ -1,4 +1,6 @@
+import os
 from datetime import datetime, timezone
+from flask import current_app
 from flask_login import UserMixin
 from werkzeug.security import generate_password_hash, check_password_hash
 from . import db, login_manager
@@ -42,6 +44,13 @@ class Document(db.Model):
     is_deleted = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
     owner = db.relationship('User', backref='owned_documents')
+
+    @property
+    def is_available(self):
+        if self.file_data is not None:
+            return True
+        path = os.path.join(current_app.config['UPLOAD_FOLDER'], self.stored_name)
+        return os.path.isfile(path)
 
 
 class Permission(db.Model):

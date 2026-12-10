@@ -22,9 +22,13 @@
           <td>{{ row.created_at.strftime('%d %b %Y') }}</td>
           <td class="right">
             <div class="action-group">
+              {% if row.document.is_available %}
               <button type="button" class="btn btn-outline btn-xs" data-preview-url="{{ url_for('main.view_document', document_id=row.document.id) }}" data-preview-name="{{ row.document.original_name }}">Preview</button>
               <a class="btn btn-outline btn-xs" href="{{ url_for('main.view_document', document_id=row.document.id) }}" target="_blank">Tab</a>
               {% if row.level == 'download' %}<a class="btn btn-primary btn-xs" href="{{ url_for('main.download_document', document_id=row.document.id) }}">Download</a>{% endif %}
+              {% else %}
+              <span class="revoked-tag" title="Uploaded before persistent storage was enabled">Re-upload needed</span>
+              {% endif %}
             </div>
           </td>
         </tr>
