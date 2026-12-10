@@ -80,19 +80,25 @@ Enter the registered email when prompted. Do not expose an admin-registration en
 
 ## Security model and limitations
 
-- File contents are never served by Flask's static-file server. All view/download requests pass through authenticated routes and query current permission state from the database.
-- View permission allows inline viewing only; download requires the explicit `download` level. A recipient can still capture content visible on screen; browser-based view-only cannot prevent screenshots or manual copying.
-- Revocation blocks future requests immediately. It cannot erase a copy that a recipient downloaded before revocation.
-- The audit chain detects row modification, deletion, reordering or insertion when verified. Database triggers block UPDATE/DELETE through the configured database. A database superuser who can replace the database and rewrite the entire chain can defeat an unanchored hash chain. For stronger production assurance, periodically anchor the latest hash in an independently controlled immutable store and restrict database-owner credentials.
-- This is a challenge starter, not a certified compliance product. Before production use, add rate limiting, email verification, malware scanning, security headers, backup/restore drills, monitoring, stronger file content validation and an independent audit-chain anchor.
+- File contents are never served by Flask's static-file server. All view/download requests pass through authenticated routes, verify current permission state from PostgreSQL/SQLite, and serve files from disk or PostgreSQL `file_data` (`BYTEA`).
+- Auth endpoints (`/login`, `/register`, `/forgot-password`, `/resend-verification`) enforce persistent DB-backed sliding-window rate limiting (`RateLimitAttempt`).
+- New registrations require email verification (`/verify-email/<token>`) before signing in, and transactional emails use HTTPS mail APIs (`BREVO_API_KEY`, `RESEND_API_KEY`, `MAIL_WEBHOOK_URL`) or SMTP.
+- Uploads validate allowed extensions, the 15 MB limit, and file magic bytes / executable headers (`_validate_file_magic`).
+- View-only mode renders PDFs via PDF.js `<canvas>` and adds forensic watermarks, focus-loss blurring, and print/copy deterrents, but cannot prevent OS-level screenshots or phone photos, and revocation cannot erase a copy downloaded beforehand.
+- The audit chain combines SHA-256 hash linking, database `UPDATE`/`DELETE` triggers, and an HMAC-SHA256 external anchor (`audit_anchor.jsonl` / optional `AUDIT_ANCHOR_URL`).
+- Admin Console (`/admin`), `/admin/backup.json` metadata export, and `/health` monitoring are included; `ADMIN_EMAIL` can bootstrap the initial admin account.
+
+## Live Deployment
+
+- Live URL: https://trustvalut-9aq8.onrender.com/
 
 ## Tests
 
 ```bash
-pytest -q
+python -m pytest -q
 ```
 
-The tests exercise access denial, view/download permission enforcement, owner-only management, immediate revocation and append-only audit protection. Add integration tests against the deployed environment before submitting.
+The 17 tests exercise access denial, view/download permission enforcement, owner-only management, immediate revocation, DB-backed rate limiting, email verification, magic-byte validation, `/health` and `/admin`, and append-only audit protection with external anchor verification.
 
 ## Repository contents
 
