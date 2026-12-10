@@ -34,6 +34,7 @@ class SessionClient:
     def request(self, method: str, path: str, data=None, headers=None):
         url = self.base_url + path
         req_headers = dict(headers or {})
+        req_headers.setdefault('Referer', self.base_url + '/')
         body = None
         if isinstance(data, dict):
             body = urllib.parse.urlencode(data).encode('utf-8')
@@ -149,9 +150,11 @@ def main():
     st, _, _ = viewer.request('GET', f'/documents/{doc_id}/download')
     assert st == 403, f'Expected 403 for view-only /download, got {st}'
 
-    # G5: Viewer cannot see owner's audit entries
+    # G5: Viewer cannot see owner's upload or owner email in /audit
     st, _, audit_html = viewer.request('GET', '/audit')
-    assert st == 200 and f'secret-{tag}.txt'.encode() not in audit_html
+    assert st == 200
+    assert f'Uploaded secret-{tag}.txt'.encode() not in audit_html
+    assert owner_email.encode() not in audit_html
 
     # G2: Revoke immediately blocks /view and /download
     st, _, share_html = owner.request('GET', f'/documents/{doc_id}/share')
@@ -178,8 +181,9 @@ def main():
 
 
 if __name__ == '__main__':
+    import traceback
     try:
         main()
-    except Exception as exc:
-        print(f'LIVE CHECK FAILED: {exc}', file=sys.stderr)
+    except Exception:
+        traceback.print_exc()
         sys.exit(1)
