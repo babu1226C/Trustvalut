@@ -337,6 +337,11 @@ html.js-landing-tabs .cta-band[data-landing-view].active{display:flex;margin-top
 .workspace-subbar{background:rgba(255,255,255,.74);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.65);border-radius:12px;padding:10px 16px}
 [data-theme="dark"] .workspace-subbar{background:rgba(12,21,44,.74);border-color:rgba(116,178,255,.22)}
 .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+/* Fix Chromium PDF iframe compositing black-box inside modal */
+.modal-backdrop{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(10,18,36,.74)}
+.modal-body{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0}
+.modal-body iframe{flex:1;min-height:0;width:100%;height:100%}
+
 
 
 
