@@ -107,10 +107,14 @@ def ensure_schema_columns():
         doc_cols = [row[1] for row in db.session.execute(text("PRAGMA table_info(documents)")).fetchall()]
         if 'file_data' not in doc_cols:
             db.session.execute(text("ALTER TABLE documents ADD COLUMN file_data BLOB"))
+        user_cols = [row[1] for row in db.session.execute(text("PRAGMA table_info(users)")).fetchall()]
+        if 'is_verified' not in user_cols:
+            db.session.execute(text("ALTER TABLE users ADD COLUMN is_verified BOOLEAN NOT NULL DEFAULT 1"))
         db.session.commit()
     elif dialect == 'postgresql':
         db.session.execute(text("ALTER TABLE permissions ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ"))
         db.session.execute(text("ALTER TABLE documents ADD COLUMN IF NOT EXISTS file_data BYTEA"))
+        db.session.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified BOOLEAN NOT NULL DEFAULT TRUE"))
         db.session.commit()
 
 

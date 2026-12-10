@@ -344,3 +344,76 @@ def test_audit_trail_records_all_security_actions(client, helpers):
         for expected in ('LOGIN', 'UPLOAD', 'SHARE', 'VIEW', 'ACCESS_DENIED', 'REVOKE', 'DELETE', 'LOGOUT'):
             assert expected in actions
         assert verify_audit_chain() is True
+
+
+def test_email_verification_required_for_new_registration(client):
+    from app.auth import clear_rate_limits, _hash_reset_token
+    from app.models import User, EmailVerificationToken
+    import secrets
+    clear_rate_limits()
+
+    reg = client.post('/register', data={
+        'name': 'New User',
+        'email': 'newuser@example.test',
+        'password': 'StrongPassword123!',
+        'confirm_password': 'StrongPassword123!',
+    }, follow_redirects=True)
+    assert reg.status_code == 200
+    assert b'Check your email for a verification link' in reg.data
+
+    # Unverified user cannot log in yet
+    blocked_login = client.post('/login', data={
+        'email': 'newuser@example.test',
+        'password': 'StrongPassword123!',
+    })
+    assert blocked_login.status_code == 403
+    assert b'verify your email' in blocked_login.data
+
+    # Issue a known token and verify email
+    raw_token = secrets.token_urlsafe(32)
+    with client.application.app_context():
+        user = User.query.filter_by(email='newuser@example.test').first()
+        assert user is not None and user.is_verified is False
+        entry = EmailVerificationToken.query.filter_by(user_id=user.id, used_at=None).first()
+        assert entry is not None
+        entry.token_hash = _hash_reset_token(raw_token)
+        db.session.commit()
+
+    verify_res = client.get(f'/verify-email/{raw_token}', follow_redirects=True)
+    assert verify_res.status_code == 200
+    assert b'Email verified!' in verify_res.data
+
+    ok_login = client.post('/login', data={
+        'email': 'newuser@example.test',
+        'password': 'StrongPassword123!',
+    }, follow_redirects=True)
+    assert ok_login.status_code == 200
+    assert b'Welcome back.' in ok_login.data
+
+
+def test_auth_endpoints_rate_limit_brute_force(client):
+    from app.auth import clear_rate_limits
+    clear_rate_limits()
+    client.application.config['ENABLE_RATE_LIMIT_IN_TESTS'] = True
+
+    # /login allows 10 attempts, 11th returns 429
+    for _ in range(10):
+        r = client.post('/login', data={'email': 'owner@example.test', 'password': 'wrong-password'})
+        assert r.status_code == 200
+    limited_login = client.post('/login', data={'email': 'owner@example.test', 'password': 'wrong-password'})
+    assert limited_login.status_code == 429
+
+    # /forgot-password allows 5 attempts, 6th returns 429
+    for _ in range(5):
+        r = client.post('/forgot-password', data={'email': 'nobody@example.test'})
+        assert r.status_code == 200
+    limited_fp = client.post('/forgot-password', data={'email': 'nobody@example.test'})
+    assert limited_fp.status_code == 429
+
+    # /register allows 5 attempts, 6th returns 429
+    for _ in range(5):
+        r = client.post('/register', data={'name': 'A', 'email': 'bad@example.test', 'password': 'short', 'confirm_password': 'short'})
+        assert r.status_code == 200
+    limited_reg = client.post('/register', data={'name': 'A', 'email': 'bad@example.test', 'password': 'short', 'confirm_password': 'short'})
+    assert limited_reg.status_code == 429
+    clear_rate_limits()

@@ -4,17 +4,49 @@ import os
 import secrets
 import smtplib
 import socket
+import threading
+import time
 import urllib.request
+from collections import defaultdict
 from datetime import timedelta
 from email.message import EmailMessage
 
 from flask import Blueprint, render_template, request, redirect, url_for, flash, current_app
 from flask_login import login_user, logout_user, current_user
 from . import db
-from .models import User, PasswordResetToken, utcnow
+from .models import User, PasswordResetToken, EmailVerificationToken, utcnow
 from .audit import append_audit
 
 bp = Blueprint('auth', __name__)
+_RATE_LOCK = threading.Lock()
+_RATE_BUCKETS: dict[tuple[str, str], list[float]] = defaultdict(list)
+
+
+def clear_rate_limits():
+    """Clear in-memory rate-limit state (used in tests)."""
+    with _RATE_LOCK:
+        _RATE_BUCKETS.clear()
+
+
+def _client_ip() -> str:
+    forwarded = request.headers.get('X-Forwarded-For', '').split(',')[0].strip()
+    return forwarded or request.remote_addr or 'unknown'
+
+
+def _is_rate_limited(scope: str, limit: int, window_seconds: int = 300) -> bool:
+    """Return True if the client IP exceeded `limit` attempts in `window_seconds`."""
+    if current_app.testing and not current_app.config.get('ENABLE_RATE_LIMIT_IN_TESTS'):
+        return False
+    now = time.monotonic()
+    key = (scope, _client_ip())
+    with _RATE_LOCK:
+        recent = [ts for ts in _RATE_BUCKETS[key] if now - ts < window_seconds]
+        if len(recent) >= limit:
+            _RATE_BUCKETS[key] = recent
+            return True
+        recent.append(now)
+        _RATE_BUCKETS[key] = recent
+        return False
 
 
 def _hash_reset_token(raw_token: str) -> str:
@@ -99,12 +131,12 @@ def _smtp_send(mail_server: str, mail_port: int, mail_user: str, mail_pass: str,
         smtp.send_message(msg)
 
 
-def _send_reset_email(recipient: str, reset_url: str) -> bool:
-    """Send password reset email via HTTPS API or SMTP if configured; otherwise log link locally."""
+def _send_email(recipient: str, subject: str, text_body: str, html_body: str) -> bool:
+    """Send transactional email via HTTPS API or SMTP if configured; otherwise log locally."""
     mail_server = os.getenv('MAIL_SERVER', '').strip()
     has_http_mail = any(os.getenv(k, '').strip() for k in ('RESEND_API_KEY', 'BREVO_API_KEY', 'MAIL_WEBHOOK_URL'))
     if current_app.testing or (not mail_server and not has_http_mail):
-        current_app.logger.info('TrustVault password reset link for %s: %s', recipient, reset_url)
+        current_app.logger.info('TrustVault email to %s [%s]: %s', recipient, subject, text_body)
         return True
 
     mail_port = int(os.getenv('MAIL_PORT', '587'))
@@ -115,6 +147,28 @@ def _send_reset_email(recipient: str, reset_url: str) -> bool:
     use_tls = os.getenv('MAIL_USE_TLS', 'true').lower() == 'true'
     use_ssl = os.getenv('MAIL_USE_SSL', 'false').lower() == 'true'
 
+    try:
+        if _send_via_http_api(recipient, subject, text_body, html_body, from_header, mail_from):
+            return True
+
+        msg = EmailMessage()
+        msg['Subject'] = subject
+        msg['From'] = from_header
+        msg['To'] = recipient
+        msg.set_content(text_body)
+        msg.add_alternative(html_body, subtype='html')
+
+        try:
+            _smtp_send(mail_server, mail_port, mail_user, mail_pass, use_tls, use_ssl, msg, ipv4_only=False)
+        except OSError:
+            _smtp_send(mail_server, mail_port, mail_user, mail_pass, use_tls, use_ssl, msg, ipv4_only=True)
+        return True
+    except Exception as exc:
+        current_app.logger.warning('Failed to send email to %s: %s', recipient, exc)
+        return False
+
+
+def _send_reset_email(recipient: str, reset_url: str) -> bool:
     subject = 'Reset your TrustVault password'
     text_body = (
         f'We received a request to reset your TrustVault password.\n\n'
@@ -145,26 +199,51 @@ def _send_reset_email(recipient: str, reset_url: str) -> bool:
           </div>
         </div>
         """
+    return _send_email(recipient, subject, text_body, html_body)
 
-    try:
-        if _send_via_http_api(recipient, subject, text_body, html_body, from_header, mail_from):
-            return True
 
-        msg = EmailMessage()
-        msg['Subject'] = subject
-        msg['From'] = from_header
-        msg['To'] = recipient
-        msg.set_content(text_body)
-        msg.add_alternative(html_body, subtype='html')
+def _send_verification_email(recipient: str, verify_url: str) -> bool:
+    subject = 'Verify your TrustVault email'
+    text_body = (
+        f'Welcome to TrustVault!\n\n'
+        f'Verify your email address within 30 minutes to activate your account:\n{verify_url}\n\n'
+        f'If you did not create this account, you can safely ignore this email.'
+    )
+    html_body = f"""
+        <div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#f6f8fc;color:#15213c;">
+          <div style="background:#ffffff;border:1px solid #e8edf5;border-radius:14px;padding:28px;">
+            <h2 style="margin:0 0 12px;color:#142348;">Verify your TrustVault email</h2>
+            <p style="margin:0 0 18px;line-height:1.6;color:#50607b;">
+              Thanks for creating a TrustVault account. Click the button below within <strong>30 minutes</strong>
+              to verify your email address and sign in.
+            </p>
+            <p style="margin:0 0 20px;">
+              <a href="{verify_url}" style="display:inline-block;padding:12px 22px;background:#2459e8;color:#ffffff;text-decoration:none;border-radius:9px;font-weight:700;">
+                Verify email
+              </a>
+            </p>
+            <p style="margin:0 0 8px;font-size:12px;color:#77839a;">
+              Or copy and paste this link into your browser:<br>
+              <a href="{verify_url}" style="color:#2459e8;word-break:break-all;">{verify_url}</a>
+            </p>
+          </div>
+        </div>
+        """
+    return _send_email(recipient, subject, text_body, html_body)
 
-        try:
-            _smtp_send(mail_server, mail_port, mail_user, mail_pass, use_tls, use_ssl, msg, ipv4_only=False)
-        except OSError:
-            _smtp_send(mail_server, mail_port, mail_user, mail_pass, use_tls, use_ssl, msg, ipv4_only=True)
-        return True
-    except Exception as exc:
-        current_app.logger.warning('Failed to send reset email to %s: %s', recipient, exc)
-        return False
+
+def _issue_verification_token(user) -> bool:
+    now = utcnow()
+    EmailVerificationToken.query.filter_by(user_id=user.id, used_at=None).update({'used_at': now})
+    raw_token = secrets.token_urlsafe(32)
+    db.session.add(EmailVerificationToken(
+        user_id=user.id,
+        token_hash=_hash_reset_token(raw_token),
+        expires_at=now + timedelta(minutes=30),
+    ))
+    db.session.commit()
+    verify_url = url_for('auth.verify_email', token=raw_token, _external=True)
+    return _send_verification_email(user.email, verify_url)
 
 
 @bp.route('/register', methods=['GET', 'POST'])
@@ -172,6 +251,9 @@ def register():
     if current_user.is_authenticated:
         return redirect(url_for('main.dashboard'))
     if request.method == 'POST':
+        if _is_rate_limited('register', limit=5, window_seconds=300):
+            flash('Too many registration attempts. Please wait a few minutes and try again.', 'error')
+            return render_template('register.html'), 429
         name = request.form.get('name', '').strip()
         email = request.form.get('email', '').strip().lower()
         password = request.form.get('password', '')
@@ -183,35 +265,72 @@ def register():
         elif User.query.filter_by(email=email).first():
             flash('An account with that email already exists.', 'error')
         else:
-            user = User(name=name, email=email)
+            user = User(name=name, email=email, is_verified=False)
             user.set_password(password)
             db.session.add(user)
             db.session.commit()
-            login_user(user, fresh=True)
-            append_audit(user.id, 'REGISTER', details='Account created')
+            append_audit(user.id, 'REGISTER', details='Account created (pending email verification)')
             db.session.commit()
-            flash('Your TrustVault account is ready.', 'success')
-            return redirect(url_for('main.dashboard'))
+            if _issue_verification_token(user):
+                flash('Account created! Check your email for a verification link before signing in.', 'success')
+            else:
+                flash('Account created, but verification email could not be sent right now. Use resend verification on Sign in.', 'error')
+            return redirect(url_for('auth.login', unverified=email))
     return render_template('register.html')
+
+
+@bp.get('/verify-email/<token>')
+def verify_email(token):
+    token_hash = _hash_reset_token(token)
+    entry = EmailVerificationToken.query.filter_by(token_hash=token_hash).first()
+    if not entry or not entry.is_valid:
+        flash('That verification link is invalid or has expired.', 'error')
+        return redirect(url_for('auth.login')), 400
+    entry.user.is_verified = True
+    entry.used_at = utcnow()
+    append_audit(entry.user.id, 'EMAIL_VERIFIED', details='Email address verified')
+    db.session.commit()
+    flash('Email verified! You can now sign in.', 'success')
+    return redirect(url_for('auth.login'))
+
+
+@bp.post('/resend-verification')
+def resend_verification():
+    if _is_rate_limited('resend_verification', limit=5, window_seconds=300):
+        flash('Too many verification email requests. Please wait a few minutes.', 'error')
+        return redirect(url_for('auth.login')), 429
+    email = request.form.get('email', '').strip().lower()
+    user = User.query.filter_by(email=email).first() if email else None
+    if user and not user.is_verified:
+        _issue_verification_token(user)
+    flash('If an unverified account exists for that email, a new verification link has been sent.', 'success')
+    return redirect(url_for('auth.login'))
 
 
 @bp.route('/login', methods=['GET', 'POST'])
 def login():
     if current_user.is_authenticated:
         return redirect(url_for('main.dashboard'))
+    unverified_email = request.args.get('unverified', '').strip().lower()
     if request.method == 'POST':
+        if _is_rate_limited('login', limit=10, window_seconds=300):
+            flash('Too many sign-in attempts. Please wait a few minutes and try again.', 'error')
+            return render_template('login.html', unverified_email=unverified_email), 429
         email = request.form.get('email', '').strip().lower()
         password = request.form.get('password', '')
         remember = bool(request.form.get('remember'))
         user = User.query.filter_by(email=email).first()
         if user and user.check_password(password):
+            if not user.is_verified:
+                flash('Please verify your email address before signing in.', 'error')
+                return render_template('login.html', unverified_email=email), 403
             login_user(user, remember=remember, fresh=True)
             append_audit(user.id, 'LOGIN', details='Successful login')
             db.session.commit()
             flash('Welcome back.', 'success')
             return redirect(url_for('main.dashboard'))
         flash('Email or password is incorrect.', 'error')
-    return render_template('login.html')
+    return render_template('login.html', unverified_email=unverified_email)
 
 
 @bp.post('/logout')
@@ -232,6 +351,14 @@ def forgot_password():
     submitted_email = ''
     not_found_email = ''
     if request.method == 'POST':
+        if _is_rate_limited('forgot_password', limit=5, window_seconds=300):
+            flash('Too many password reset requests. Please wait a few minutes and try again.', 'error')
+            return render_template(
+                'forgot_password.html',
+                submitted=submitted,
+                submitted_email=submitted_email,
+                not_found_email=not_found_email,
+            ), 429
         email = request.form.get('email', '').strip().lower()
         if not email or '@' not in email:
             flash('Please enter a valid email address.', 'error')

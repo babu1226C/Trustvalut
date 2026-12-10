@@ -355,6 +355,15 @@ html.js-landing-tabs .cta-band[data-landing-view].active{display:flex;margin-top
 .lookup-status.ok{color:#159c70;font-weight:700}
 .lookup-status.miss{color:#d74b58}
 
+/* View-only forensic watermark & capture deterrents */
+.modal-card.view-only-protected .modal-body{position:relative;user-select:none;-webkit-user-select:none}
+.modal-card.view-only-protected .modal-body img,.modal-card.view-only-protected .modal-body canvas{-webkit-touch-callout:none;pointer-events:none}
+.modal-watermark{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;place-items:center;gap:48px;opacity:.16}
+.modal-watermark span{transform:rotate(-24deg);font-size:12px;font-weight:800;letter-spacing:.8px;color:#1b3668;white-space:nowrap}
+[data-theme="dark"] .modal-watermark span{color:#b6d0ff}
+.modal-body.blur-shield>*:not(.modal-watermark){filter:blur(16px);transition:filter .15s ease}
+@media print{#preview-modal{display:none!important}}
+
 
 
 

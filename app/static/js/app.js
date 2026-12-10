@@ -257,9 +257,33 @@ document.addEventListener('DOMContentLoaded', () => {
   const modalBody = document.getElementById('preview-modal-body');
   const modalNewTab = document.getElementById('preview-modal-newtab');
   const modalClose = document.getElementById('preview-modal-close');
+  const modalCard = modal?.querySelector('.modal-card');
+  let activeViewOnly = false;
+
+  const setViewOnlyShield = (enabled, watermarkLabel = '') => {
+    activeViewOnly = enabled;
+    if (!modal || !modalBody || !modalCard) return;
+    modalCard.classList.toggle('view-only-protected', enabled);
+    modalBody.querySelectorAll('.modal-watermark').forEach(el => el.remove());
+    if (enabled && watermarkLabel) {
+      const wm = document.createElement('div');
+      wm.className = 'modal-watermark';
+      wm.setAttribute('aria-hidden', 'true');
+      const stamp = `VIEW ONLY · ${watermarkLabel} · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+      for (let i = 0; i < 6; i += 1) {
+        const span = document.createElement('span');
+        span.textContent = stamp;
+        wm.appendChild(span);
+      }
+      modalBody.appendChild(wm);
+    }
+  };
+
   const closeModal = () => {
     if (!modal) return;
     modal.hidden = true;
+    setViewOnlyShield(false);
+    modalBody?.classList.remove('blur-shield');
     if (modalBody) modalBody.innerHTML = '';
   };
   let pdfJsPromise = null;
@@ -283,7 +307,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return pdfJsPromise;
   };
 
-  const renderPdfPreview = async (url, name) => {
+  const renderPdfPreview = async (url, name, watermarkLabel = '') => {
     modalBody.innerHTML = '<div class="empty-inline"><b>Loading PDF preview...</b></div>';
     try {
       const pdfjs = await loadPdfJs();
@@ -292,6 +316,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const buf = await resp.arrayBuffer();
       const pdf = await pdfjs.getDocument({ data: buf }).promise;
       modalBody.innerHTML = '';
+      if (activeViewOnly && watermarkLabel) {
+        setViewOnlyShield(true, watermarkLabel);
+      }
       const targetWidth = Math.max(280, Math.min(860, modalBody.clientWidth - 28));
       for (let pageNum = 1; pageNum <= pdf.numPages; pageNum += 1) {
         const page = await pdf.getPage(pageNum);
@@ -309,6 +336,17 @@ document.addEventListener('DOMContentLoaded', () => {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         modalBody.appendChild(canvas);
         await page.render({ canvasContext: ctx, viewport }).promise;
+        if (activeViewOnly && watermarkLabel) {
+          ctx.save();
+          ctx.globalAlpha = 0.16;
+          ctx.fillStyle = '#1b3668';
+          ctx.font = 'bold 16px sans-serif';
+          ctx.translate(viewport.width / 2, viewport.height / 2);
+          ctx.rotate(-0.45);
+          ctx.textAlign = 'center';
+          ctx.fillText(`VIEW ONLY · ${watermarkLabel}`, 0, 0);
+          ctx.restore();
+        }
       }
     } catch (err) {
       modalBody.innerHTML = `<iframe src="${url}" title="${name}"></iframe>`;
@@ -320,25 +358,62 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!modal || !modalBody) return;
       const url = btn.dataset.previewUrl;
       const name = btn.dataset.previewName || 'Document preview';
+      const isViewOnly = btn.dataset.viewOnly === 'true';
+      const watermarkLabel = btn.dataset.watermark || '';
       if (modalTitle) modalTitle.textContent = name;
-      if (modalNewTab) modalNewTab.href = url;
+      if (modalNewTab) {
+        modalNewTab.href = url;
+        modalNewTab.hidden = isViewOnly;
+      }
       const ext = name.split('.').pop().toLowerCase();
       if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico', 'tif', 'tiff', 'avif'].includes(ext)) {
         modalBody.innerHTML = '';
         const img = document.createElement('img');
         img.src = url;
         img.alt = name;
+        img.draggable = !isViewOnly;
         img.addEventListener('error', () => {
           modalBody.innerHTML = `<div class="empty-inline"><b>Preview unavailable</b><p style="margin:8px 0 0">This file is no longer available on the server. Please ask the owner to re-upload it.</p></div>`;
         });
         modalBody.appendChild(img);
+        setViewOnlyShield(isViewOnly, watermarkLabel);
       } else if (ext === 'pdf') {
-        renderPdfPreview(url, name);
+        setViewOnlyShield(isViewOnly, watermarkLabel);
+        renderPdfPreview(url, name, watermarkLabel);
       } else {
         modalBody.innerHTML = `<iframe src="${url}" title="${name}"></iframe>`;
+        setViewOnlyShield(isViewOnly, watermarkLabel);
       }
       modal.hidden = false;
     });
+  });
+
+  // View-only capture/copy deterrents while modal is open
+  modal?.addEventListener('contextmenu', e => {
+    if (activeViewOnly) e.preventDefault();
+  });
+  modal?.addEventListener('dragstart', e => {
+    if (activeViewOnly) e.preventDefault();
+  });
+  document.addEventListener('keydown', e => {
+    if (!modal || modal.hidden || !activeViewOnly) return;
+    const key = (e.key || '').toLowerCase();
+    if (key === 'printscreen' || ((e.ctrlKey || e.metaKey) && ['s', 'p', 'c', 'u'].includes(key))) {
+      e.preventDefault();
+    }
+  });
+  window.addEventListener('blur', () => {
+    if (modal && !modal.hidden && activeViewOnly) modalBody?.classList.add('blur-shield');
+  });
+  window.addEventListener('focus', () => {
+    modalBody?.classList.remove('blur-shield');
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && modal && !modal.hidden && activeViewOnly) {
+      modalBody?.classList.add('blur-shield');
+    } else if (!document.hidden) {
+      modalBody?.classList.remove('blur-shield');
+    }
   });
   modalClose?.addEventListener('click', closeModal);
   modal?.addEventListener('click', e => { if (e.target === modal) closeModal(); });
