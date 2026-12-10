@@ -11,11 +11,8 @@
     <div class="panel-heading"><div><h2>Grant access</h2><p>Only registered users can receive a share.</p></div><span class="permission-lock">♢</span></div>
     <form method="post" class="form-stack">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label>Choose a user
-        <select name="email" required>
-          <option value="">Select registered user</option>
-          {% for user in users %}<option value="{{ user.email }}">{{ user.name }} · {{ user.email }}</option>{% endfor %}
-        </select>
+      <label>Recipient email
+        <input type="email" name="email" placeholder="Enter registered user email" autocomplete="off" required>
       </label>
       <label>Permission level
         <select name="level" required>

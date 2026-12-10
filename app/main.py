@@ -186,7 +186,6 @@ def manage_access():
         docs = Document.query.filter_by(is_deleted=False).order_by(Document.created_at.desc()).all()
     else:
         docs = Document.query.filter_by(owner_id=current_user.id, is_deleted=False).order_by(Document.created_at.desc()).all()
-    users = User.query.filter(User.id != current_user.id, User.role != 'admin').order_by(User.name.asc()).all()
     if request.method == 'POST':
         doc_id = request.form.get('document_id', type=int)
         doc = db.session.get(Document, doc_id) if doc_id else None
@@ -205,7 +204,7 @@ def manage_access():
         Permission.query.filter(Permission.document_id.in_(doc_ids)).order_by(Permission.created_at.desc()).all()
         if doc_ids else []
     )
-    return render_template('access.html', docs=docs, users=users, permissions=permissions)
+    return render_template('access.html', docs=docs, permissions=permissions)
 
 
 @bp.route('/documents/<int:document_id>/share', methods=['GET', 'POST'])
@@ -216,7 +215,6 @@ def share(document_id):
         abort(404)
     if not can_manage(doc):
         abort(403)
-    users = User.query.filter(User.id != doc.owner_id, User.role != 'admin').order_by(User.name.asc()).all()
     if request.method == 'POST':
         email = request.form.get('email', '').strip().lower()
         level = request.form.get('level', '')
@@ -224,7 +222,7 @@ def share(document_id):
         if _grant_document_access(doc, email, level, expires_in):
             return redirect(url_for('main.share', document_id=doc.id))
     permissions = Permission.query.filter_by(document_id=doc.id).order_by(Permission.created_at.desc()).all()
-    return render_template('share.html', doc=doc, users=users, permissions=permissions)
+    return render_template('share.html', doc=doc, permissions=permissions)
 
 
 @bp.post('/documents/<int:document_id>/revoke/<int:user_id>')

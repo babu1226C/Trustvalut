@@ -18,11 +18,8 @@
           {% for doc in docs %}<option value="{{ doc.id }}">{{ doc.original_name }}</option>{% endfor %}
         </select>
       </label>
-      <label>Choose a user
-        <select name="email" required>
-          <option value="">Select registered user</option>
-          {% for user in users %}<option value="{{ user.email }}">{{ user.name }} · {{ user.email }}</option>{% endfor %}
-        </select>
+      <label>Recipient email
+        <input type="email" name="email" placeholder="Enter registered user email" autocomplete="off" required>
       </label>
       <label>Permission level
         <select name="level" required>
