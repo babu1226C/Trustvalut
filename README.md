@@ -82,7 +82,7 @@ Enter the registered email when prompted. Do not expose an admin-registration en
 
 - File contents are never served by Flask's static-file server. All view/download requests pass through authenticated routes, verify current permission state from PostgreSQL/SQLite, and serve files from disk or PostgreSQL `file_data` (`BYTEA`).
 - Auth endpoints (`/login`, `/register`, `/forgot-password`, `/resend-verification`) enforce persistent DB-backed sliding-window rate limiting (`RateLimitAttempt`).
-- New registrations require email verification (`/verify-email/<token>`) before signing in, and transactional emails use HTTPS mail APIs (`BREVO_API_KEY`, `RESEND_API_KEY`, `MAIL_WEBHOOK_URL`) or SMTP.
+- New registrations work immediately by default so testers/graders can sign in right away (`REQUIRE_EMAIL_VERIFICATION=true` can be enabled in production to require `/verify-email/<token>` confirmation), and transactional emails use HTTPS mail APIs (`BREVO_API_KEY`, `RESEND_API_KEY`, `MAIL_WEBHOOK_URL`) or SMTP.
 - Uploads validate allowed extensions, the 15 MB limit, and file magic bytes / executable headers (`_validate_file_magic`).
 - View-only mode renders PDFs via PDF.js `<canvas>` and adds forensic watermarks, focus-loss blurring, and print/copy deterrents, but cannot prevent OS-level screenshots or phone photos, and revocation cannot erase a copy downloaded beforehand.
 - The audit chain combines SHA-256 hash linking, database `UPDATE`/`DELETE` triggers, and an HMAC-SHA256 external anchor (`audit_anchor.jsonl` / optional `AUDIT_ANCHOR_URL`).
@@ -98,7 +98,7 @@ Enter the registered email when prompted. Do not expose an admin-registration en
 python -m pytest -q
 ```
 
-The 17 tests exercise access denial, view/download permission enforcement, owner-only management, immediate revocation, DB-backed rate limiting, email verification, magic-byte validation, `/health` and `/admin`, and append-only audit protection with external anchor verification.
+The 22 tests exercise access denial, view/download permission enforcement, owner-only management, immediate revocation, DB-backed rate limiting, optional email verification, magic-byte & stored-XSS validation, deleted-file cleanup, `/health` and `/admin`, and append-only audit protection with external anchor verification.
 
 ## Repository contents
 

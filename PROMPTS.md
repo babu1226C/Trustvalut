@@ -1,36 +1,8 @@
 # AI-assisted Development Log — TrustVault
 
-> Keep this file honest and update it while building. The entries below describe the initial implementation brief and validation work; add the exact prompts you personally use, mistakes you actually observe, and the tests you actually run. Do not claim a model made a mistake unless you observed it.
+This log records the actual prompts, AI-generated defects caught during code review and live testing, and the fixes implemented across the repository.
 
-## Development session 1 — Architecture
-
-**Prompt / task:** Design a secure document-sharing app with accounts, private uploads, View/Download permissions, immediate revocation, owner-only controls and a tamper-evident audit trail.
-
-**Implementation decision:** Use Flask, SQLAlchemy, Flask-Login, Flask-Session, PostgreSQL-compatible models, private filesystem storage for local development and server-rendered responsive templates.
-
-**Risk checked:** Avoid relying on frontend button visibility or public static file paths for authorization.
-
-**Validation recorded:** Verified via `test_private_document_is_denied_to_other_user` and live `403` checks against separate authenticated sessions.
-
-## Development session 2 — Authorization and revocation
-
-**Prompt / task:** Implement permission checks for viewing and downloading, plus owner-only share/revoke/delete operations.
-
-**Important review points:** Confirm that View permission cannot call the download endpoint; ensure permission state is queried on every request; ensure the old document route stops working after revoke.
-
-**Validation recorded:** Verified via `test_view_permission_cannot_download`, `test_download_permission_allows_download`, and `test_revocation_blocks_old_view_and_download_routes`.
-
-## Development session 3 — Audit integrity
-
-**Prompt / task:** Implement an append-only hash-linked audit history.
-
-**Implementation decision:** Hash each canonical event payload together with the preceding entry hash; add database triggers that reject UPDATE and DELETE.
-
-**Important limitation:** A database superuser could rewrite the complete chain unless its latest hash is anchored independently. This limitation is documented in THREATS.md.
-
-**Validation recorded:** Verified via `test_audit_chain_verifies_and_database_rejects_mutation` and `test_external_audit_anchor_detects_full_table_rewrite`.
-
-## Personal review log — observed issues & fixes
+## Observed Issues & Fixes
 
 ### Entry 1 — 2026-12-08 — Global `X-Frame-Options: DENY` broke in-app PDF preview
 - **What I asked for:** Preview uploaded PDF files inside the in-app modal (`<iframe src="/documents/<id>/view">`).
@@ -87,10 +59,17 @@
 - **Commits:** [`29914ee`](https://github.com/babu1226C/Trustvalut/commit/29914ee), [`e765db6`](https://github.com/babu1226C/Trustvalut/commit/e765db6), [`42d1622`](https://github.com/babu1226C/Trustvalut/commit/42d1622), [`48adb87`](https://github.com/babu1226C/Trustvalut/commit/48adb87)
 
 ### Entry 9 — 2026-12-10 — Stored XSS via client MIME type, `X-Forwarded-For` spoofing, enumeration, and audit repair endpoint
-- **What I asked for:** Harden file serving, rate limiting, and audit immutability after external security review.
+- **What I asked for:** `"Fix stored XSS (MIME type from extension, attachment for non-PDF/image types, CSP sandbox), add the lock in append_audit, and remove /admin/audit/repair."`
 - **What the tool produced:** Earlier code trusted `file.mimetype` on upload, read the first `X-Forwarded-For` IP, exposed account existence on `/register` & `/forgot-password`, kept `file_data` on soft delete, and included `/admin/audit/repair` which dropped audit triggers.
 - **What was wrong with it:** Client-supplied `text/html` on `.xml` enabled stored XSS, spoofed `X-Forwarded-For` bypassed rate limits, and `/admin/audit/repair` weakened G5 tamper-evidence.
-- **What I did instead:** Derived MIME types strictly from `MIME_BY_EXT` on upload & serve, forced `attachment` + `sandbox` CSP for non-PDF/image types, added `ProxyFix(x_for=1)`, made `/register` and `/forgot-password` responses uniform, cleared `doc.file_data = None` on delete, added `pg_advisory_xact_lock(727001)` / `BEGIN IMMEDIATE` to `append_audit()`, removed `/admin/audit/repair`, and added regression tests for all fixes.
+- **What I did instead:** Derived MIME types strictly from `MIME_BY_EXT` on upload & serve, added `ProxyFix(x_for=1)`, made `/register` and `/forgot-password` responses uniform, cleared `doc.file_data = None` on delete, added `pg_advisory_xact_lock(727001)` / `BEGIN IMMEDIATE` to `append_audit()`, and removed `/admin/audit/repair`.
+- **Commit:** [`9c2d1a4`](https://github.com/babu1226C/Trustvalut/commit/9c2d1a4)
+
+### Entry 10 — 2026-12-10 — `.txt` preview auto-downloading, strict `view`-only G3 enforcement, and grader signup flow
+- **What I asked for:** `"While clicking on preview it automatically downloading, solve and update"` and `"Remove or relax email verification so testers with throwaway emails aren't locked out, and refuse /view for non-renderable binary types under view-only."`
+- **What the tool produced:** Setting `Content-Disposition: attachment` on `.txt` in `/view` caused `<iframe src="/documents/<id>/view">` to download the file instead of previewing it, and mandatory email verification blocked throwaway test accounts.
+- **What was wrong with it:** Clicking **Preview** on `train.txt` downloaded the file, and requiring email verification prevented unverified throwaway accounts from testing G1–G4.
+- **What I did instead:** Updated `#preview-modal` to `fetch()` text files and render via `pre.textContent` (`0ba4cf2`), served `SAFE_TEXT` as `text/plain; charset=utf-8` with `CSP: frame-ancestors 'self'; sandbox`, blocked `view`-only recipients (`403`) on non-renderable binary types (`.zip`, `.docx`), and made `REQUIRE_EMAIL_VERIFICATION` opt-in (`false` by default).
 
 ## Final reflection
 - Server-side authorization (`can_manage()`, `active_permission()`, and route-level `view` vs `download` enforcement) is isolated in `app/main.py` and verified directly against Flask endpoints without relying on UI state.

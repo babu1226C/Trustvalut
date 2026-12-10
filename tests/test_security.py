@@ -388,6 +388,7 @@ def test_email_verification_required_for_new_registration(client):
     import secrets
     with client.application.app_context():
         clear_rate_limits()
+    client.application.config['REQUIRE_EMAIL_VERIFICATION'] = True
 
     reg = client.post('/register', data={
         'name': 'New User',
@@ -436,6 +437,25 @@ def test_email_verification_required_for_new_registration(client):
     }, follow_redirects=True)
     assert ok_login.status_code == 200
     assert b'Welcome back.' in ok_login.data
+    client.application.config['REQUIRE_EMAIL_VERIFICATION'] = False
+
+
+def test_default_registration_allows_immediate_login(client):
+    reg = client.post('/register', data={
+        'name': 'Grader User',
+        'email': 'grader-throwaway@example.test',
+        'password': 'GraderPassword123!',
+        'confirm_password': 'GraderPassword123!',
+    }, follow_redirects=True)
+    assert reg.status_code == 200
+    assert b'Your TrustVault account is ready.' in reg.data
+    client.post('/logout')
+    login_res = client.post('/login', data={
+        'email': 'grader-throwaway@example.test',
+        'password': 'GraderPassword123!',
+    }, follow_redirects=True)
+    assert login_res.status_code == 200
+    assert b'Welcome back.' in login_res.data
 
 
 def test_auth_endpoints_rate_limit_brute_force(client):
@@ -514,7 +534,7 @@ def test_stored_xss_mime_spoofing_is_blocked(client, helpers):
     helpers['login'](client, 'owner@example.test', 'OwnerPassword123!')
     up = client.post(
         '/documents/upload',
-        data={'file': (io.BytesIO(b'<note>safe xml</note>'), 'x.xml', 'text/html')},
+        data={'file': (io.BytesIO(b'<note><script>alert(1)</script></note>'), 'x.xml', 'text/html')},
         content_type='multipart/form-data',
         follow_redirects=True,
     )
@@ -522,14 +542,32 @@ def test_stored_xss_mime_spoofing_is_blocked(client, helpers):
     with client.application.app_context():
         doc = Document.query.filter_by(original_name='x.xml').first()
         assert doc is not None
-        assert doc.mime_type == 'application/octet-stream'
+        assert doc.mime_type.startswith('text/plain')
         doc_id = doc.id
 
     view_res = client.get(f'/documents/{doc_id}/view')
     assert view_res.status_code == 200
-    assert view_res.mimetype == 'application/octet-stream'
-    assert view_res.headers.get('Content-Disposition', '').startswith('attachment')
+    assert view_res.mimetype == 'text/plain'
+    assert view_res.headers.get('X-Content-Type-Options') == 'nosniff'
     assert 'sandbox' in view_res.headers.get('Content-Security-Policy', '')
+
+
+def test_view_only_cannot_view_non_renderable_binary_file(client, helpers):
+    helpers['login'](client, 'owner@example.test', 'OwnerPassword123!')
+    up = helpers['upload_file'](client, name='bundle.zip', content=b'PK\x03\x04sample')
+    assert up.status_code == 200
+    with client.application.app_context():
+        from app.models import User
+        doc = Document.query.filter_by(original_name='bundle.zip').first()
+        viewer = User.query.filter_by(email='viewer@example.test').first()
+        db.session.add(Permission(document_id=doc.id, user_id=viewer.id, level='view'))
+        db.session.commit()
+        doc_id = doc.id
+
+    client.post('/logout')
+    helpers['login'](client, 'viewer@example.test', 'ViewerPassword123!')
+    assert client.get(f'/documents/{doc_id}/view').status_code == 403
+    assert client.get(f'/documents/{doc_id}/download').status_code == 403
 
 
 def test_deleted_document_returns_404_and_clears_bytes(client, helpers):

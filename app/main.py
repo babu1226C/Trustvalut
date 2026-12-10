@@ -19,6 +19,7 @@ ALLOWED_EXTENSIONS = IMAGE_EXTENSIONS | {
     'json', 'xml', 'zip', 'rar', '7z',
 }
 SAFE_INLINE = {'pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp'}
+SAFE_TEXT = {'txt', 'csv', 'md', 'json', 'xml'}
 MIME_BY_EXT = {
     'pdf': 'application/pdf',
     'png': 'image/png',
@@ -26,6 +27,11 @@ MIME_BY_EXT = {
     'jpeg': 'image/jpeg',
     'gif': 'image/gif',
     'webp': 'image/webp',
+    'txt': 'text/plain; charset=utf-8',
+    'csv': 'text/plain; charset=utf-8',
+    'md': 'text/plain; charset=utf-8',
+    'json': 'text/plain; charset=utf-8',
+    'xml': 'text/plain; charset=utf-8',
 }
 
 _MAGIC_PREFIXES = {
@@ -388,13 +394,17 @@ def view_document(document_id):
         append_audit(current_user.id, 'ACCESS_DENIED', doc.id, 'View request denied')
         db.session.commit()
         abort(403)
+    ext = doc.original_name.rsplit('.', 1)[-1].lower() if '.' in doc.original_name else ''
+    if not can_manage(doc) and permission.level == 'view' and ext not in (SAFE_INLINE | SAFE_TEXT):
+        append_audit(current_user.id, 'ACCESS_DENIED', doc.id, 'View-only restricted for non-renderable type')
+        db.session.commit()
+        abort(403)
     path = os.path.join(current_app.config['UPLOAD_FOLDER'], doc.stored_name)
     if not os.path.isfile(path) and doc.file_data is None:
         abort(404)
     append_audit(current_user.id, 'VIEW', doc.id, 'Document viewed')
     db.session.commit()
-    ext = doc.original_name.rsplit('.', 1)[-1].lower() if '.' in doc.original_name else ''
-    response = _serve_document_file(doc, as_attachment=ext not in SAFE_INLINE)
+    response = _serve_document_file(doc, as_attachment=ext not in (SAFE_INLINE | SAFE_TEXT))
     response.headers['X-Frame-Options'] = 'SAMEORIGIN'
     response.headers['Content-Security-Policy'] = "frame-ancestors 'self'; sandbox"
     return response

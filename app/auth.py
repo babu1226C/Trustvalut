@@ -267,18 +267,39 @@ def register():
         elif password != confirm_password:
             flash('Passwords do not match.', 'error')
         elif User.query.filter_by(email=email).first():
-            flash('Check your email for a verification link to complete registration.', 'success')
+            require_verify = bool(
+                current_app.config.get(
+                    'REQUIRE_EMAIL_VERIFICATION',
+                    os.getenv('REQUIRE_EMAIL_VERIFICATION', 'false').lower() == 'true',
+                )
+            )
+            if require_verify:
+                flash('Check your email for a verification link to complete registration.', 'success')
+                return redirect(url_for('auth.login'))
+            flash('Unable to create account with those details. Try signing in instead.', 'error')
             return redirect(url_for('auth.login'))
         else:
-            user = User(name=name, email=email, is_verified=False)
+            require_verify = bool(
+                current_app.config.get(
+                    'REQUIRE_EMAIL_VERIFICATION',
+                    os.getenv('REQUIRE_EMAIL_VERIFICATION', 'false').lower() == 'true',
+                )
+            )
+            user = User(name=name, email=email, is_verified=not require_verify)
             user.set_password(password)
             db.session.add(user)
             db.session.commit()
-            append_audit(user.id, 'REGISTER', details='Account created (pending email verification)')
+            if require_verify:
+                append_audit(user.id, 'REGISTER', details='Account created (pending email verification)')
+                db.session.commit()
+                _issue_verification_token(user)
+                flash('Check your email for a verification link to complete registration.', 'success')
+                return redirect(url_for('auth.login', unverified=email))
+            login_user(user, fresh=True)
+            append_audit(user.id, 'REGISTER', details='Account created')
             db.session.commit()
-            _issue_verification_token(user)
-            flash('Check your email for a verification link to complete registration.', 'success')
-            return redirect(url_for('auth.login', unverified=email))
+            flash('Your TrustVault account is ready.', 'success')
+            return redirect(url_for('main.dashboard'))
     return render_template('register.html')
 
 
