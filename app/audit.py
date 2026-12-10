@@ -113,7 +113,7 @@ def append_audit(actor_id, action, document_id=None, details=''):
     _record_external_anchor(entry.id, entry.entry_hash)
 
 
-def verify_audit_chain():
+def verify_audit_chain(require_anchor=None):
     previous_hash = GENESIS
     rows = AuditLog.query.order_by(AuditLog.id.asc()).all()
     by_id = {}
@@ -137,13 +137,24 @@ def verify_audit_chain():
         by_id[row.id] = row.entry_hash
         previous_hash = row.entry_hash
 
+    strict = (
+        require_anchor
+        if require_anchor is not None
+        else bool(
+            current_app.config.get(
+                'REQUIRE_EXTERNAL_ANCHOR',
+                os.getenv('REQUIRE_EXTERNAL_ANCHOR', 'false').lower() == 'true',
+            )
+        )
+    )
     anchor = _latest_external_anchor()
     if anchor == 'corrupt':
         return False
-    if anchor is not None:
-        expected_sig = _anchor_hmac(anchor['db_tag'], anchor['entry_id'], anchor['entry_hash'])
-        if not hmac.compare_digest(anchor.get('hmac', ''), expected_sig):
-            return False
-        if by_id.get(anchor['entry_id']) != anchor['entry_hash']:
-            return False
+    if anchor is None:
+        return not (strict and bool(rows))
+    expected_sig = _anchor_hmac(anchor['db_tag'], anchor['entry_id'], anchor['entry_hash'])
+    if not hmac.compare_digest(anchor.get('hmac', ''), expected_sig):
+        return False
+    if by_id.get(anchor['entry_id']) != anchor['entry_hash']:
+        return False
     return True

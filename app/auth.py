@@ -28,7 +28,7 @@ def _client_ip_hash() -> str:
     return hashlib.sha256(raw_ip.encode('utf-8')).hexdigest()
 
 
-def _is_rate_limited(scope: str, limit: int, window_seconds: int = 300) -> bool:
+def _is_rate_limited(scope: str, limit: int, window_seconds: int = 300, record: bool = True) -> bool:
     """Persistent DB-backed sliding-window rate limiter shared across workers."""
     if current_app.testing and not current_app.config.get('ENABLE_RATE_LIMIT_IN_TESTS'):
         return False
@@ -48,9 +48,17 @@ def _is_rate_limited(scope: str, limit: int, window_seconds: int = 300) -> bool:
     if recent_count >= limit:
         db.session.commit()
         return True
-    db.session.add(RateLimitAttempt(scope=scope, ip_hash=ip_hash, created_at=now))
+    if record:
+        db.session.add(RateLimitAttempt(scope=scope, ip_hash=ip_hash, created_at=now))
     db.session.commit()
     return False
+
+
+def _record_rate_limit_attempt(scope: str) -> None:
+    if current_app.testing and not current_app.config.get('ENABLE_RATE_LIMIT_IN_TESTS'):
+        return
+    db.session.add(RateLimitAttempt(scope=scope, ip_hash=_client_ip_hash(), created_at=utcnow()))
+    db.session.commit()
 
 
 def _hash_reset_token(raw_token: str) -> str:
@@ -255,7 +263,7 @@ def register():
     if current_user.is_authenticated:
         return redirect(url_for('main.dashboard'))
     if request.method == 'POST':
-        if _is_rate_limited('register', limit=5, window_seconds=300):
+        if _is_rate_limited('register', limit=20, window_seconds=300):
             flash('Too many registration attempts. Please wait a few minutes and try again.', 'error')
             return render_template('register.html'), 429
         name = request.form.get('name', '').strip()
@@ -337,7 +345,7 @@ def login():
         return redirect(url_for('main.dashboard'))
     unverified_email = request.args.get('unverified', '').strip().lower()
     if request.method == 'POST':
-        if _is_rate_limited('login', limit=10, window_seconds=300):
+        if _is_rate_limited('login', limit=10, window_seconds=300, record=False):
             flash('Too many sign-in attempts. Please wait a few minutes and try again.', 'error')
             return render_template('login.html', unverified_email=unverified_email), 429
         email = request.form.get('email', '').strip().lower()
@@ -353,6 +361,7 @@ def login():
             db.session.commit()
             flash('Welcome back.', 'success')
             return redirect(url_for('main.dashboard'))
+        _record_rate_limit_attempt('login')
         flash('Email or password is incorrect.', 'error')
     return render_template('login.html', unverified_email=unverified_email)
 
@@ -375,7 +384,7 @@ def forgot_password():
     submitted_email = ''
     not_found_email = ''
     if request.method == 'POST':
-        if _is_rate_limited('forgot_password', limit=5, window_seconds=300):
+        if _is_rate_limited('forgot_password', limit=10, window_seconds=300):
             flash('Too many password reset requests. Please wait a few minutes and try again.', 'error')
             return render_template(
                 'forgot_password.html',

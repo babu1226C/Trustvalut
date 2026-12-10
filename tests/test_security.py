@@ -376,9 +376,19 @@ def test_audit_trail_records_all_security_actions(client, helpers):
     client.post('/logout')
 
     with client.application.app_context():
+        from collections import Counter
         actions = [row.action for row in AuditLog.query.order_by(AuditLog.id.asc()).all()]
-        for expected in ('LOGIN', 'UPLOAD', 'SHARE', 'VIEW', 'ACCESS_DENIED', 'REVOKE', 'DELETE', 'LOGOUT'):
-            assert expected in actions
+        counts = Counter(actions)
+        assert counts == Counter({
+            'LOGIN': 3,
+            'UPLOAD': 1,
+            'SHARE': 1,
+            'VIEW': 1,
+            'ACCESS_DENIED': 1,
+            'REVOKE': 1,
+            'DELETE': 1,
+            'LOGOUT': 3,
+        })
         assert verify_audit_chain() is True
 
 
@@ -464,22 +474,27 @@ def test_auth_endpoints_rate_limit_brute_force(client):
         clear_rate_limits()
     client.application.config['ENABLE_RATE_LIMIT_IN_TESTS'] = True
 
-    # /login allows 10 attempts, 11th returns 429
+    # Successful logins do not count toward failed-login brute-force limit
+    ok_login = client.post('/login', data={'email': 'owner@example.test', 'password': 'OwnerPassword123!'})
+    assert ok_login.status_code == 302
+    client.post('/logout')
+
+    # /login allows 10 failed attempts, 11th returns 429
     for _ in range(10):
         r = client.post('/login', data={'email': 'owner@example.test', 'password': 'wrong-password'})
         assert r.status_code == 200
     limited_login = client.post('/login', data={'email': 'owner@example.test', 'password': 'wrong-password'})
     assert limited_login.status_code == 429
 
-    # /forgot-password allows 5 attempts, 6th returns 429
-    for _ in range(5):
+    # /forgot-password allows 10 attempts, 11th returns 429
+    for _ in range(10):
         r = client.post('/forgot-password', data={'email': 'nobody@example.test'})
         assert r.status_code == 200
     limited_fp = client.post('/forgot-password', data={'email': 'nobody@example.test'})
     assert limited_fp.status_code == 429
 
-    # /register allows 5 attempts, 6th returns 429
-    for _ in range(5):
+    # /register allows 20 attempts, 21st returns 429
+    for _ in range(20):
         r = client.post('/register', data={'name': 'A', 'email': 'bad@example.test', 'password': 'short', 'confirm_password': 'short'})
         assert r.status_code == 200
     limited_reg = client.post('/register', data={'name': 'A', 'email': 'bad@example.test', 'password': 'short', 'confirm_password': 'short'})
@@ -498,6 +513,25 @@ def test_external_audit_anchor_detects_full_table_rewrite(client, helpers):
         db.session.execute(text("DELETE FROM audit_logs"))
         db.session.commit()
         assert verify_audit_chain() is False
+
+
+def test_missing_and_corrupted_external_audit_anchor_fails_verification(client, helpers):
+    import json, os
+    from app.audit import _anchor_path, _db_tag
+    create_owner_document(client, helpers)
+    with client.application.app_context():
+        anchor_file = _anchor_path()
+        assert os.path.isfile(anchor_file)
+        assert verify_audit_chain(require_anchor=True) is True
+
+        # Tamper with the external anchor file HMAC for this database
+        with open(anchor_file, 'a', encoding='utf-8') as f:
+            f.write(json.dumps({'db_tag': _db_tag(), 'entry_id': 999, 'entry_hash': 'abc', 'hmac': 'bad'}) + '\n')
+        assert verify_audit_chain(require_anchor=True) is False
+
+        # Missing external anchor file fails strict verification when audit records exist
+        os.remove(anchor_file)
+        assert verify_audit_chain(require_anchor=True) is False
 
 
 def test_health_and_admin_console_access_control(client, helpers):

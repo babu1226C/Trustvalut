@@ -21,7 +21,7 @@ This log records the actual prompts, AI-generated defects caught during code rev
 - **What I asked for:** Start the Flask app via `.venv\Scripts\python.exe run.py` after configuring SQLAlchemy-backed sessions.
 - **What the tool produced:** `pytest` passed because tests overrode `SESSION_TYPE='filesystem'`, while `run.py` used `SESSION_TYPE='sqlalchemy'` which imported `msgspec`.
 - **What was wrong with it:** `run.py` crashed at startup with `ModuleNotFoundError: No module named 'msgspec._core'` because `.venv` (Python 3.11.9) had `cp315` `.pyd` binaries installed.
-- **What I did instead:** Reinstalled `cp311-win_amd64` wheels for `msgspec`, `markupsafe`, and `psycopg-binary` in `.venv`, and verified `run.app.test_client()` starts cleanly and returns `200` on `/login`, `/register`, and `/forgot-password`.
+- **What I did instead:** Reinstalled `cp311-win_amd64` wheels for `msgspec`, `markupsafe`, and `psycopg-binary` in `.venv`, and verified `run.app.test_client()` starts cleanly and returns `200` on `/login`, `/register`, and `/forgot-password` (local `.venv` environment fix; no repo code commit needed).
 
 ### Entry 4 — 2026-12-09 — Dedicated `/access` page authorization check (Authorisation / G4)
 - **What I asked for:** Add a top-level **Manage Access** page (`/access`) in the sidebar so owners can manage all shares in one place.
@@ -70,8 +70,9 @@ This log records the actual prompts, AI-generated defects caught during code rev
 - **What the tool produced:** Setting `Content-Disposition: attachment` on `.txt` in `/view` caused `<iframe src="/documents/<id>/view">` to download the file instead of previewing it, and mandatory email verification blocked throwaway test accounts.
 - **What was wrong with it:** Clicking **Preview** on `train.txt` downloaded the file, and requiring email verification prevented unverified throwaway accounts from testing G1–G4.
 - **What I did instead:** Updated `#preview-modal` to `fetch()` text files and render via `pre.textContent` (`0ba4cf2`), served `SAFE_TEXT` as `text/plain; charset=utf-8` with `CSP: frame-ancestors 'self'; sandbox`, blocked `view`-only recipients (`403`) on non-renderable binary types (`.zip`, `.docx`), and made `REQUIRE_EMAIL_VERIFICATION` opt-in (`false` by default).
+- **Commits:** [`0ba4cf2`](https://github.com/babu1226C/Trustvalut/commit/0ba4cf2), [`1c92247`](https://github.com/babu1226C/Trustvalut/commit/1c92247)
 
 ## Final reflection
 - Server-side authorization (`can_manage()`, `active_permission()`, and route-level `view` vs `download` enforcement) is isolated in `app/main.py` and verified directly against Flask endpoints without relying on UI state.
-- Auth hardening now includes DB-backed sliding-window rate limiting (`RateLimitAttempt`), mandatory email verification for new registrations, and magic-byte upload inspection.
+- Auth hardening includes DB-backed sliding-window rate limiting (`RateLimitAttempt` behind `ProxyFix`, counting failed logins only), opt-in email verification (`REQUIRE_EMAIL_VERIFICATION=true`, off by default so testers can register freely), and magic-byte + active-content upload inspection.
 - Audit log immutability combines canonical SHA-256 hash chaining (`app/audit.py`), database `BEFORE UPDATE` / `BEFORE DELETE` triggers (`app/__init__.py`), and HMAC-SHA256 external anchoring (`audit_anchor.jsonl` / `AUDIT_ANCHOR_URL`).

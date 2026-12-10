@@ -98,7 +98,7 @@ Enter the registered email when prompted. Do not expose an admin-registration en
 python -m pytest -q
 ```
 
-The 22 tests exercise access denial, view/download permission enforcement, owner-only management, immediate revocation, DB-backed rate limiting, optional email verification, magic-byte & stored-XSS validation, deleted-file cleanup, `/health` and `/admin`, and append-only audit protection with external anchor verification.
+The 23 tests exercise access denial, view/download permission enforcement, owner-only management, immediate revocation, DB-backed rate limiting, optional email verification, magic-byte & stored-XSS validation, deleted-file cleanup, `/health` and `/admin`, and append-only audit protection with strict external anchor verification.
 
 ## Repository contents
 
