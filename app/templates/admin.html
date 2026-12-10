@@ -17,13 +17,9 @@
 <section class="audit-banner" style="border-color:#f5c2c7;background:rgba(255,242,243,.9)">
   <div class="audit-seal" style="background:#ffe0e3;color:#c43c4a">!</div>
   <div style="flex:1">
-    <b>Legacy audit chain mismatch detected</b>
-    <p>Historical rows created before UTC/flush normalization can be re-anchored to match the current verification rules and external HMAC anchor.</p>
+    <b>Audit chain mismatch detected</b>
+    <p>An audit entry hash or external HMAC anchor did not match. Audit logs are strictly append-only and cannot be rewritten from the UI.</p>
   </div>
-  <form method="post" action="{{ url_for('main.admin_repair_audit') }}" data-confirm="Re-anchor the audit hash chain now?">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button class="btn btn-primary btn-small" type="submit">Re-anchor Audit Chain</button>
-  </form>
 </section>
 {% endif %}
 

@@ -9,7 +9,7 @@ from flask_login import login_required, current_user
 from werkzeug.utils import secure_filename
 from . import db
 from .models import User, Document, Permission, AuditLog, utcnow
-from .audit import append_audit, verify_audit_chain, repair_audit_chain
+from .audit import append_audit, verify_audit_chain
 
 bp = Blueprint('main', __name__)
 IMAGE_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico', 'tif', 'tiff', 'heic', 'avif'}
@@ -17,6 +17,15 @@ ALLOWED_EXTENSIONS = IMAGE_EXTENSIONS | {
     'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',
     'txt', 'csv', 'md', 'rtf', 'odt', 'ods', 'odp',
     'json', 'xml', 'zip', 'rar', '7z',
+}
+SAFE_INLINE = {'pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp'}
+MIME_BY_EXT = {
+    'pdf': 'application/pdf',
+    'png': 'image/png',
+    'jpg': 'image/jpeg',
+    'jpeg': 'image/jpeg',
+    'gif': 'image/gif',
+    'webp': 'image/webp',
 }
 
 _MAGIC_PREFIXES = {
@@ -200,7 +209,7 @@ def upload():
             out_f.write(raw_bytes)
         size = len(raw_bytes)
         doc = Document(owner_id=current_user.id, original_name=safe_name[:255], stored_name=stored_name,
-                       mime_type=file.mimetype or 'application/octet-stream', size_bytes=size, file_data=raw_bytes)
+                       mime_type=MIME_BY_EXT.get(ext, 'application/octet-stream'), size_bytes=size, file_data=raw_bytes)
         db.session.add(doc)
         db.session.flush()
         append_audit(current_user.id, 'UPLOAD', doc.id, f'Uploaded {doc.original_name}')
@@ -356,12 +365,14 @@ def revoke(document_id, user_id):
 
 def _serve_document_file(doc, as_attachment=False):
     """Serve document from local disk cache or fall back to PostgreSQL/DB binary storage."""
+    ext = doc.original_name.rsplit('.', 1)[-1].lower() if '.' in doc.original_name else ''
+    safe_mime = MIME_BY_EXT.get(ext, 'application/octet-stream')
     path = os.path.join(current_app.config['UPLOAD_FOLDER'], doc.stored_name)
     if os.path.isfile(path):
-        return send_file(path, mimetype=doc.mime_type or 'application/octet-stream',
+        return send_file(path, mimetype=safe_mime,
                          as_attachment=as_attachment, download_name=doc.original_name, conditional=True)
     if doc.file_data is not None:
-        return send_file(io.BytesIO(doc.file_data), mimetype=doc.mime_type or 'application/octet-stream',
+        return send_file(io.BytesIO(doc.file_data), mimetype=safe_mime,
                          as_attachment=as_attachment, download_name=doc.original_name)
     abort(404)
 
@@ -382,9 +393,10 @@ def view_document(document_id):
         abort(404)
     append_audit(current_user.id, 'VIEW', doc.id, 'Document viewed')
     db.session.commit()
-    response = _serve_document_file(doc, as_attachment=False)
+    ext = doc.original_name.rsplit('.', 1)[-1].lower() if '.' in doc.original_name else ''
+    response = _serve_document_file(doc, as_attachment=ext not in SAFE_INLINE)
     response.headers['X-Frame-Options'] = 'SAMEORIGIN'
-    response.headers['Content-Security-Policy'] = "frame-ancestors 'self'"
+    response.headers['Content-Security-Policy'] = "frame-ancestors 'self'; sandbox"
     return response
 
 
@@ -416,6 +428,13 @@ def delete_document(document_id):
     if not can_manage(doc):
         abort(403)
     doc.is_deleted = True
+    doc.file_data = None
+    path = os.path.join(current_app.config['UPLOAD_FOLDER'], doc.stored_name)
+    if os.path.isfile(path):
+        try:
+            os.remove(path)
+        except OSError:
+            pass
     for permission in doc.permissions:
         permission.revoked = True
         permission.revoked_at = datetime.now(timezone.utc)
@@ -616,18 +635,6 @@ def admin_toggle_role(user_id):
     append_audit(current_user.id, 'ROLE_CHANGED', details=f'Set {target.email} role to {target.role}')
     db.session.commit()
     flash(f'{target.email} is now {target.role}.', 'success')
-    return redirect(url_for('main.admin_panel'))
-
-
-@bp.post('/admin/audit/repair')
-@login_required
-def admin_repair_audit():
-    if not is_admin():
-        abort(403)
-    count = repair_audit_chain()
-    append_audit(current_user.id, 'AUDIT_CHAIN_REPAIRED', details=f'Re-anchored {count} audit entries')
-    db.session.commit()
-    flash(f'Audit chain re-anchored across {count} record(s).', 'success')
     return redirect(url_for('main.admin_panel'))
 
 

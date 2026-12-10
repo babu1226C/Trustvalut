@@ -24,8 +24,7 @@ def clear_rate_limits():
 
 
 def _client_ip_hash() -> str:
-    forwarded = request.headers.get('X-Forwarded-For', '').split(',')[0].strip()
-    raw_ip = forwarded or request.remote_addr or 'unknown'
+    raw_ip = request.remote_addr or 'unknown'
     return hashlib.sha256(raw_ip.encode('utf-8')).hexdigest()
 
 
@@ -268,7 +267,8 @@ def register():
         elif password != confirm_password:
             flash('Passwords do not match.', 'error')
         elif User.query.filter_by(email=email).first():
-            flash('An account with that email already exists.', 'error')
+            flash('Check your email for a verification link to complete registration.', 'success')
+            return redirect(url_for('auth.login'))
         else:
             user = User(name=name, email=email, is_verified=False)
             user.set_password(password)
@@ -276,10 +276,8 @@ def register():
             db.session.commit()
             append_audit(user.id, 'REGISTER', details='Account created (pending email verification)')
             db.session.commit()
-            if _issue_verification_token(user):
-                flash('Account created! Check your email for a verification link before signing in.', 'success')
-            else:
-                flash('Account created, but verification email could not be sent right now. Use resend verification on Sign in.', 'error')
+            _issue_verification_token(user)
+            flash('Check your email for a verification link to complete registration.', 'success')
             return redirect(url_for('auth.login', unverified=email))
     return render_template('register.html')
 
@@ -369,10 +367,7 @@ def forgot_password():
             flash('Please enter a valid email address.', 'error')
         else:
             user = User.query.filter_by(email=email).first()
-            if not user:
-                not_found_email = email
-                flash('No account exists with that email address.', 'error')
-            else:
+            if user:
                 now = utcnow()
                 PasswordResetToken.query.filter_by(user_id=user.id, used_at=None).update({'used_at': now})
                 raw_token = secrets.token_urlsafe(32)
@@ -385,12 +380,10 @@ def forgot_password():
                 append_audit(user.id, 'PASSWORD_RESET_REQUESTED', details='Password reset link generated')
                 db.session.commit()
                 reset_url = url_for('auth.reset_password', token=raw_token, _external=True)
-                if _send_reset_email(user.email, reset_url):
-                    submitted = True
-                    submitted_email = email
-                    flash('Reset link sent! Check your email for password reset instructions.', 'success')
-                else:
-                    flash('Unable to send reset email right now. Please check your mail settings and try again.', 'error')
+                _send_reset_email(user.email, reset_url)
+            submitted = True
+            submitted_email = email
+            flash('If an account exists for that email, a password reset link has been sent.', 'success')
     return render_template(
         'forgot_password.html',
         submitted=submitted,

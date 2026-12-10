@@ -10,7 +10,7 @@
 
 **Risk checked:** Avoid relying on frontend button visibility or public static file paths for authorization.
 
-**Validation to record:** Verify every protected route with at least two separately authenticated users.
+**Validation recorded:** Verified via `test_private_document_is_denied_to_other_user` and live `403` checks against separate authenticated sessions.
 
 ## Development session 2 — Authorization and revocation
 
@@ -18,7 +18,7 @@
 
 **Important review points:** Confirm that View permission cannot call the download endpoint; ensure permission state is queried on every request; ensure the old document route stops working after revoke.
 
-**Validation to record:** Record the actual pytest output and deployed direct-API test results here.
+**Validation recorded:** Verified via `test_view_permission_cannot_download`, `test_download_permission_allows_download`, and `test_revocation_blocks_old_view_and_download_routes`.
 
 ## Development session 3 — Audit integrity
 
@@ -28,7 +28,7 @@
 
 **Important limitation:** A database superuser could rewrite the complete chain unless its latest hash is anchored independently. This limitation is documented in THREATS.md.
 
-**Validation to record:** Run the chain verification test and attempt direct database UPDATE/DELETE; record exact results.
+**Validation recorded:** Verified via `test_audit_chain_verifies_and_database_rejects_mutation` and `test_external_audit_anchor_detects_full_table_rewrite`.
 
 ## Personal review log — observed issues & fixes
 
@@ -85,6 +85,12 @@
 - **What was wrong with it:** Per-process dicts reset on restart and aren't shared across workers, and native PDF iframes fail on mobile Chrome.
 - **What I did instead:** Replaced PDF iframe rendering with PDF.js `<canvas>` + view-only forensic watermarks (`29914ee`), replaced `_RATE_BUCKETS` with DB-backed `RateLimitAttempt`, added magic-byte validation (`_validate_file_magic`), HMAC external audit anchoring (`audit.py`), and `/admin` + `/health`.
 - **Commits:** [`29914ee`](https://github.com/babu1226C/Trustvalut/commit/29914ee), [`e765db6`](https://github.com/babu1226C/Trustvalut/commit/e765db6), [`42d1622`](https://github.com/babu1226C/Trustvalut/commit/42d1622), [`48adb87`](https://github.com/babu1226C/Trustvalut/commit/48adb87)
+
+### Entry 9 — 2026-12-10 — Stored XSS via client MIME type, `X-Forwarded-For` spoofing, enumeration, and audit repair endpoint
+- **What I asked for:** Harden file serving, rate limiting, and audit immutability after external security review.
+- **What the tool produced:** Earlier code trusted `file.mimetype` on upload, read the first `X-Forwarded-For` IP, exposed account existence on `/register` & `/forgot-password`, kept `file_data` on soft delete, and included `/admin/audit/repair` which dropped audit triggers.
+- **What was wrong with it:** Client-supplied `text/html` on `.xml` enabled stored XSS, spoofed `X-Forwarded-For` bypassed rate limits, and `/admin/audit/repair` weakened G5 tamper-evidence.
+- **What I did instead:** Derived MIME types strictly from `MIME_BY_EXT` on upload & serve, forced `attachment` + `sandbox` CSP for non-PDF/image types, added `ProxyFix(x_for=1)`, made `/register` and `/forgot-password` responses uniform, cleared `doc.file_data = None` on delete, added `pg_advisory_xact_lock(727001)` / `BEGIN IMMEDIATE` to `append_audit()`, removed `/admin/audit/repair`, and added regression tests for all fixes.
 
 ## Final reflection
 - Server-side authorization (`can_manage()`, `active_permission()`, and route-level `view` vs `download` enforcement) is isolated in `app/main.py` and verified directly against Flask endpoints without relying on UI state.

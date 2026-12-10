@@ -7,6 +7,7 @@ from flask_session import Session
 from flask_wtf.csrf import CSRFProtect
 from flask_migrate import Migrate
 from dotenv import load_dotenv
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 load_dotenv()
 db = SQLAlchemy()
@@ -26,6 +27,7 @@ def _normalize_database_url(url: str) -> str:
 
 def create_app(test_config=None):
     app = Flask(__name__, instance_relative_config=True)
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
     os.makedirs(app.instance_path, exist_ok=True)
     app.config.update(
         SECRET_KEY=os.getenv('SECRET_KEY', 'dev-only-change-this-secret'),

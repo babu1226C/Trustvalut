@@ -166,10 +166,10 @@ def test_forgot_and_reset_password_flow(client, helpers):
     assert bad_reg.status_code == 200
     assert b'Passwords do not match.' in bad_reg.data
 
-    # Unknown email shows explicit error without creating a token
+    # Unknown email shows uniform non-enumerating message without creating a token
     unknown_res = client.post('/forgot-password', data={'email': 'nobody@example.test'}, follow_redirects=True)
     assert unknown_res.status_code == 200
-    assert b'No account exists with that email address.' in unknown_res.data
+    assert b'If an account exists for that email, a password reset link has been sent.' in unknown_res.data
 
     # Create a known user reset token directly via helper/route check
     from datetime import datetime, timedelta, timezone
@@ -178,7 +178,7 @@ def test_forgot_and_reset_password_flow(client, helpers):
 
     res = client.post('/forgot-password', data={'email': 'owner@example.test'}, follow_redirects=True)
     assert res.status_code == 200
-    assert b'Reset link sent!' in res.data
+    assert b'If an account exists for that email, a password reset link has been sent.' in res.data
 
     with client.application.app_context():
         owner = User.query.filter_by(email='owner@example.test').first()
@@ -396,7 +396,17 @@ def test_email_verification_required_for_new_registration(client):
         'confirm_password': 'StrongPassword123!',
     }, follow_redirects=True)
     assert reg.status_code == 200
-    assert b'Check your email for a verification link' in reg.data
+    assert b'Check your email for a verification link to complete registration.' in reg.data
+
+    # Duplicate registration returns the same uniform non-enumerating message
+    dup_reg = client.post('/register', data={
+        'name': 'New User',
+        'email': 'newuser@example.test',
+        'password': 'StrongPassword123!',
+        'confirm_password': 'StrongPassword123!',
+    }, follow_redirects=True)
+    assert dup_reg.status_code == 200
+    assert b'Check your email for a verification link to complete registration.' in dup_reg.data
 
     # Unverified user cannot log in yet
     blocked_login = client.post('/login', data={
@@ -495,8 +505,71 @@ def test_health_and_admin_console_access_control(client, helpers):
     assert backup.status_code == 200
     assert b'owner@example.test' in backup.data
 
-    repair = client.post('/admin/audit/repair', follow_redirects=True)
-    assert repair.status_code == 200
-    assert b'Audit chain re-anchored' in repair.data
+    # Admin cannot rewrite/repair audit logs through any route
+    assert client.post('/admin/audit/repair').status_code == 404
+
+
+def test_stored_xss_mime_spoofing_is_blocked(client, helpers):
+    import io
+    helpers['login'](client, 'owner@example.test', 'OwnerPassword123!')
+    up = client.post(
+        '/documents/upload',
+        data={'file': (io.BytesIO(b'<note>safe xml</note>'), 'x.xml', 'text/html')},
+        content_type='multipart/form-data',
+        follow_redirects=True,
+    )
+    assert up.status_code == 200
     with client.application.app_context():
-        assert verify_audit_chain() is True
+        doc = Document.query.filter_by(original_name='x.xml').first()
+        assert doc is not None
+        assert doc.mime_type == 'application/octet-stream'
+        doc_id = doc.id
+
+    view_res = client.get(f'/documents/{doc_id}/view')
+    assert view_res.status_code == 200
+    assert view_res.mimetype == 'application/octet-stream'
+    assert view_res.headers.get('Content-Disposition', '').startswith('attachment')
+    assert 'sandbox' in view_res.headers.get('Content-Security-Policy', '')
+
+
+def test_deleted_document_returns_404_and_clears_bytes(client, helpers):
+    doc_id = create_owner_document(client, helpers)
+    with client.application.app_context():
+        from app.models import User
+        viewer = User.query.filter_by(email='viewer@example.test').first()
+        db.session.add(Permission(document_id=doc_id, user_id=viewer.id, level='download'))
+        db.session.commit()
+
+    del_res = client.post(f'/documents/{doc_id}/delete', follow_redirects=True)
+    assert del_res.status_code == 200
+    with client.application.app_context():
+        doc = db.session.get(Document, doc_id)
+        assert doc.is_deleted is True
+        assert doc.file_data is None
+
+    client.post('/logout')
+    helpers['login'](client, 'viewer@example.test', 'ViewerPassword123!')
+    assert client.get(f'/documents/{doc_id}/view').status_code == 404
+    assert client.get(f'/documents/{doc_id}/download').status_code == 404
+
+
+def test_rate_limit_ignores_spoofed_x_forwarded_for(client):
+    from app.auth import clear_rate_limits
+    with client.application.app_context():
+        clear_rate_limits()
+    client.application.config['ENABLE_RATE_LIMIT_IN_TESTS'] = True
+    for i in range(10):
+        r = client.post(
+            '/login',
+            data={'email': 'owner@example.test', 'password': 'wrong'},
+            headers={'X-Forwarded-For': f'198.51.100.{i + 1}, 203.0.113.9'},
+        )
+        assert r.status_code == 200
+    blocked = client.post(
+        '/login',
+        data={'email': 'owner@example.test', 'password': 'wrong'},
+        headers={'X-Forwarded-For': '198.51.100.250, 203.0.113.9'},
+    )
+    assert blocked.status_code == 429
+    with client.application.app_context():
+        clear_rate_limits()
