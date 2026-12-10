@@ -613,4 +613,81 @@ document.addEventListener('DOMContentLoaded', () => {
     const initialHash = window.location.hash.replace('#', '');
     showLandingView(validViews.has(initialHash) ? initialHash : 'overview', false);
   }
+
+  // Live recipient email & name lookup (only after user starts typing)
+  document.querySelectorAll('[data-recipient-lookup]').forEach(box => {
+    const endpoint = box.dataset.recipientLookup;
+    const input = box.querySelector('input[name="email"]');
+    const list = box.querySelector('.lookup-suggestions');
+    const status = box.querySelector('.lookup-status');
+    if (!endpoint || !input || !list || !status) return;
+
+    let timer = null;
+    let reqSeq = 0;
+
+    const clearLookup = () => {
+      list.innerHTML = '';
+      list.hidden = true;
+    };
+
+    const setStatus = (text, kind = '') => {
+      status.textContent = text;
+      status.className = `lookup-status${kind ? ' ' + kind : ''}`;
+    };
+
+    input.addEventListener('input', () => {
+      clearTimeout(timer);
+      const q = input.value.trim();
+      if (q.length < 2) {
+        clearLookup();
+        setStatus('');
+        return;
+      }
+      timer = setTimeout(async () => {
+        const mySeq = ++reqSeq;
+        try {
+          const resp = await fetch(`${endpoint}?q=${encodeURIComponent(q)}`, { credentials: 'same-origin' });
+          if (!resp.ok || mySeq !== reqSeq) return;
+          const data = await resp.json();
+          const matches = data.matches || [];
+          const lowerQ = q.toLowerCase();
+          const exact = matches.find(m => m.email.toLowerCase() === lowerQ);
+          if (exact) {
+            setStatus(`✓ Registered account: ${exact.name} (${exact.email})`, 'ok');
+          } else if (matches.length) {
+            setStatus(`${matches.length} matching account(s) — select below`, '');
+          } else {
+            setStatus('No registered account matches that input.', 'miss');
+          }
+
+          list.innerHTML = '';
+          if (matches.length && !exact) {
+            matches.forEach(m => {
+              const item = document.createElement('button');
+              item.type = 'button';
+              item.className = 'lookup-item';
+              item.innerHTML = `<b></b><small></small>`;
+              item.querySelector('b').textContent = m.name;
+              item.querySelector('small').textContent = m.email;
+              item.addEventListener('click', () => {
+                input.value = m.email;
+                clearLookup();
+                setStatus(`✓ Registered account: ${m.name} (${m.email})`, 'ok');
+              });
+              list.appendChild(item);
+            });
+            list.hidden = false;
+          } else {
+            list.hidden = true;
+          }
+        } catch (err) {
+          clearLookup();
+        }
+      }, 180);
+    });
+
+    document.addEventListener('click', e => {
+      if (!box.contains(e.target)) list.hidden = true;
+    });
+  });
 });

@@ -12,7 +12,11 @@
     <form method="post" class="form-stack">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label>Recipient email
-        <input type="email" name="email" placeholder="Enter registered user email" autocomplete="off" required>
+        <div class="recipient-lookup" data-recipient-lookup="{{ url_for('main.lookup_users') }}">
+          <input type="email" name="email" placeholder="Type name or email to find registered user" autocomplete="off" required>
+          <div class="lookup-suggestions" hidden></div>
+          <small class="lookup-status" aria-live="polite"></small>
+        </div>
       </label>
       <label>Permission level
         <select name="level" required>

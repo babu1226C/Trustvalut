@@ -3,7 +3,7 @@ import io
 import os
 import uuid
 from datetime import datetime, timedelta, timezone
-from flask import Blueprint, render_template, request, redirect, url_for, flash, current_app, send_file, abort, Response
+from flask import Blueprint, render_template, request, redirect, url_for, flash, current_app, send_file, abort, Response, jsonify
 from flask_login import login_required, current_user
 from werkzeug.utils import secure_filename
 from . import db
@@ -177,6 +177,28 @@ def _grant_document_access(doc, email, level, expires_in):
     db.session.commit()
     flash(f'{doc.original_name} shared with {recipient.name}.', 'success')
     return True
+
+
+@bp.get('/api/users/lookup')
+@login_required
+def lookup_users():
+    """Return matching registered recipients only after at least 2 characters are typed."""
+    q = request.args.get('q', '').strip().lower()
+    if len(q) < 2:
+        return jsonify(matches=[])
+    safe_q = q.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+    pattern = f'%{safe_q}%'
+    users = (
+        User.query.filter(
+            User.id != current_user.id,
+            User.role != 'admin',
+            (User.email.ilike(pattern, escape='\\')) | (User.name.ilike(pattern, escape='\\')),
+        )
+        .order_by(User.name.asc())
+        .limit(5)
+        .all()
+    )
+    return jsonify(matches=[{'name': u.name, 'email': u.email} for u in users])
 
 
 @bp.route('/access', methods=['GET', 'POST'])
