@@ -22,18 +22,18 @@
 <div class="app-shell-top">
   <div class="page-backdrop" style="--page-bg: url('{{ url_for('static', filename=active_page_bg|trim) }}');" aria-hidden="true"></div>
   <header class="workspace-navbar">
-    <a class="brand brand-light" href="{{ url_for('main.dashboard') }}"><span class="brand-mark gold">🛡</span> TrustVault</a>
+    <a class="brand brand-light" href="{{ url_for('documents.dashboard') }}"><span class="brand-mark gold">🛡</span> TrustVault</a>
     <nav class="workspace-nav-links">
-      <a class="{{ 'active' if request.endpoint == 'main.dashboard' else '' }}" href="{{ url_for('main.dashboard') }}">Dashboard</a>
-      <a class="{{ 'active' if request.endpoint in ['main.documents','main.upload'] else '' }}" href="{{ url_for('main.documents') }}">My Documents</a>
-      <a class="{{ 'active' if request.endpoint == 'main.shared' else '' }}" href="{{ url_for('main.shared') }}">Shared With Me</a>
-      <a class="{{ 'active' if request.endpoint in ['main.manage_access', 'main.share'] else '' }}" href="{{ url_for('main.manage_access') }}">Manage Access</a>
-      <a class="{{ 'active' if request.endpoint == 'main.audit' else '' }}" href="{{ url_for('main.audit') }}">Audit Logs</a>
-      {% if current_user.role == 'admin' %}<a class="{{ 'active' if request.endpoint == 'main.admin_panel' else '' }}" href="{{ url_for('main.admin_panel') }}">Admin</a>{% endif %}
+      <a class="{{ 'active' if request.endpoint == 'documents.dashboard' else '' }}" href="{{ url_for('documents.dashboard') }}">Dashboard</a>
+      <a class="{{ 'active' if request.endpoint in ['documents.documents','documents.upload'] else '' }}" href="{{ url_for('documents.documents') }}">My Documents</a>
+      <a class="{{ 'active' if request.endpoint == 'sharing.shared' else '' }}" href="{{ url_for('sharing.shared') }}">Shared With Me</a>
+      <a class="{{ 'active' if request.endpoint in ['sharing.manage_access', 'sharing.share'] else '' }}" href="{{ url_for('sharing.manage_access') }}">Manage Access</a>
+      <a class="{{ 'active' if request.endpoint == 'audit.audit' else '' }}" href="{{ url_for('audit.audit') }}">Audit Logs</a>
+      {% if current_user.role == 'admin' %}<a class="{{ 'active' if request.endpoint == 'admin.admin_panel' else '' }}" href="{{ url_for('admin.admin_panel') }}">Admin</a>{% endif %}
     </nav>
     <div class="workspace-nav-right">
       <button type="button" class="theme-toggle nav-icon-btn" data-theme-toggle aria-label="Toggle color theme" title="Toggle dark/light theme">◐</button>
-      <a class="user-chip nav-user-chip {{ 'active' if request.endpoint == 'main.profile' else '' }}" href="{{ url_for('main.profile') }}"><span class="avatar">{{ current_user.name[:1]|upper }}</span><span><b>{{ current_user.name }}</b><small>{{ current_user.role|capitalize }}</small></span></a>
+      <a class="user-chip nav-user-chip {{ 'active' if request.endpoint == 'documents.profile' else '' }}" href="{{ url_for('documents.profile') }}"><span class="avatar">{{ current_user.name[:1]|upper }}</span><span><b>{{ current_user.name }}</b><small>{{ current_user.role|capitalize }}</small></span></a>
       <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="nav-logout-btn" title="Sign out">↪ Sign out</button></form>
     </div>
   </header>
@@ -65,11 +65,11 @@
 <div class="public-shell">
   <div class="page-backdrop" style="--page-bg: url('{{ url_for('static', filename=active_page_bg|trim) }}');" aria-hidden="true"></div>
   <header class="public-nav">
-    <a class="brand" href="{{ url_for('main.home') }}"><span class="brand-mark">⬡</span> TrustVault</a>
+    <a class="brand" href="{{ url_for('documents.home') }}"><span class="brand-mark">⬡</span> TrustVault</a>
     <nav class="public-nav-links">
-      <a href="{{ url_for('main.home') }}#features">Features</a>
-      <a href="{{ url_for('main.home') }}#how-it-works">How it works</a>
-      <a href="{{ url_for('main.home') }}#security">Security</a>
+      <a href="{{ url_for('documents.home') }}#features">Features</a>
+      <a href="{{ url_for('documents.home') }}#how-it-works">How it works</a>
+      <a href="{{ url_for('documents.home') }}#security">Security</a>
       <button type="button" class="theme-toggle" data-theme-toggle aria-label="Toggle color theme" title="Toggle dark/light theme">◐</button>
       <a href="{{ url_for('auth.login') }}">Sign in</a>
       <a class="btn btn-primary btn-small" href="{{ url_for('auth.register') }}">Create account</a>

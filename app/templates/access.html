@@ -2,8 +2,8 @@
 <div class="page-heading">
   <div><div class="eyebrow">DOCUMENT PERMISSIONS</div><h1>Manage access</h1><p>Grant, inspect, and revoke sharing permissions across your documents.</p></div>
   <div class="action-group">
-    <a class="btn btn-primary" href="{{ url_for('main.upload') }}">＋ Upload document</a>
-    <a class="btn btn-ghost" href="{{ url_for('main.documents') }}">← My documents</a>
+    <a class="btn btn-primary" href="{{ url_for('documents.upload') }}">＋ Upload document</a>
+    <a class="btn btn-ghost" href="{{ url_for('documents.documents') }}">← My documents</a>
   </div>
 </div>
 <div class="share-layout">
@@ -19,7 +19,7 @@
         </select>
       </label>
       <label>Recipient email
-        <div class="recipient-lookup" data-recipient-lookup="{{ url_for('main.lookup_users') }}">
+        <div class="recipient-lookup" data-recipient-lookup="{{ url_for('sharing.lookup_users') }}">
           <input type="email" name="email" placeholder="Type name or email to find registered user" autocomplete="off" required>
           <div class="lookup-suggestions" hidden></div>
           <small class="lookup-status" aria-live="polite"></small>
@@ -47,7 +47,7 @@
       <button class="btn btn-primary" type="submit">Grant access →</button>
     </form>
     {% else %}
-    <div class="empty-state"><div class="empty-icon">▤</div><b>No documents to share</b><p>Upload a document first, then return here to manage its access permissions.</p><a class="btn btn-primary btn-small" href="{{ url_for('main.upload') }}">Upload a document</a></div>
+    <div class="empty-state"><div class="empty-icon">▤</div><b>No documents to share</b><p>Upload a document first, then return here to manage its access permissions.</p><a class="btn btn-primary btn-small" href="{{ url_for('documents.upload') }}">Upload a document</a></div>
     {% endif %}
   </section>
   <aside class="share-art">
@@ -78,7 +78,7 @@
         {% for permission in permissions %}
         {% set p_state = 'revoked' if permission.revoked else ('expired' if permission.is_expired else 'active') %}
         <tr data-kind="{{ p_state }}" data-search="{{ permission.document.original_name|lower }} {{ permission.user.name|lower }} {{ permission.user.email|lower }}">
-          <td><div class="table-file"><span class="file-icon">{{ permission.document.original_name.rsplit('.',1)[-1][:3]|upper }}</span><a class="text-link" href="{{ url_for('main.share', document_id=permission.document.id) }}"><b>{{ permission.document.original_name }}</b></a></div></td>
+          <td><div class="table-file"><span class="file-icon">{{ permission.document.original_name.rsplit('.',1)[-1][:3]|upper }}</span><a class="text-link" href="{{ url_for('sharing.share', document_id=permission.document.id) }}"><b>{{ permission.document.original_name }}</b></a></div></td>
           <td><div class="person-cell"><span class="avatar small">{{ permission.user.name[:1]|upper }}</span><div><b>{{ permission.user.name }}</b><small>{{ permission.user.email }}</small></div></div></td>
           <td><span class="permission-tag {{ permission.level }}">{{ permission.level|title }}</span></td>
           <td>{% if permission.expires_at %}{{ permission.expires_at.strftime('%d %b %Y, %H:%M') }} UTC{% else %}<span class="muted">Never</span>{% endif %}</td>
@@ -89,10 +89,10 @@
           </td>
           <td class="right">
             <div class="action-group">
-              <button type="button" class="btn btn-outline btn-xs" data-copy-url="{{ url_for('main.view_document', document_id=permission.document.id, _external=True) }}">Copy link</button>
-              <a class="btn btn-outline btn-xs" href="{{ url_for('main.share', document_id=permission.document.id) }}">Manage</a>
+              <button type="button" class="btn btn-outline btn-xs" data-copy-url="{{ url_for('documents.view_document', document_id=permission.document.id, _external=True) }}">Copy link</button>
+              <a class="btn btn-outline btn-xs" href="{{ url_for('sharing.share', document_id=permission.document.id) }}">Manage</a>
               {% if permission.is_active %}
-              <form method="post" action="{{ url_for('main.revoke', document_id=permission.document.id, user_id=permission.user_id) }}" data-confirm="Revoke this user's access immediately?">
+              <form method="post" action="{{ url_for('sharing.revoke', document_id=permission.document.id, user_id=permission.user_id) }}" data-confirm="Revoke this user's access immediately?">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="next" value="access">
                 <button class="btn btn-danger-ghost btn-xs" type="submit">Revoke</button>

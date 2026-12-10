@@ -3,7 +3,7 @@
   <div><div class="eyebrow">ACCOUNTABILITY &amp; INTEGRITY</div><h1>Audit trail</h1><p>A chronological record of security-relevant activity.</p></div>
   <div class="action-group">
     <div class="chain-status {{ 'good' if chain_ok else 'bad' }}"><span>●</span> {{ 'Hash chain verified' if chain_ok else 'Integrity check failed' }}</div>
-    <a class="btn btn-outline btn-small" href="{{ url_for('main.export_audit') }}">↓ Export CSV</a>
+    <a class="btn btn-outline btn-small" href="{{ url_for('audit.export_audit') }}">↓ Export CSV</a>
   </div>
 </div>
 <div class="audit-banner">

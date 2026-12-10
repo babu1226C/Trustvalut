@@ -20,7 +20,7 @@ def test_private_document_is_denied_to_other_user(client, helpers):
     client.post('/logout')
     helpers['login'](client, 'stranger@example.test', 'StrangerPassword123!')
     response = client.get(f'/documents/{doc_id}/view')
-    assert response.status_code == 403
+    assert response.status_code == 404
 
 
 def test_view_permission_cannot_download(client, helpers):
@@ -67,18 +67,18 @@ def test_revocation_blocks_old_view_and_download_routes(client, helpers):
     assert revoke.status_code == 200
     client.post('/logout')
     helpers['login'](client, 'viewer@example.test', 'ViewerPassword123!')
-    assert client.get(f'/documents/{doc_id}/view').status_code == 403
-    assert client.get(f'/documents/{doc_id}/download').status_code == 403
+    assert client.get(f'/documents/{doc_id}/view').status_code == 404
+    assert client.get(f'/documents/{doc_id}/download').status_code == 404
 
 
 def test_non_owner_cannot_share_revoke_or_delete(client, helpers):
     doc_id = create_owner_document(client, helpers)
     client.post('/logout')
     helpers['login'](client, 'viewer@example.test', 'ViewerPassword123!')
-    assert client.get(f'/documents/{doc_id}/share').status_code == 403
-    assert client.post('/access', data={'document_id': doc_id, 'email': 'stranger@example.test', 'level': 'view'}).status_code == 403
-    assert client.post(f'/documents/{doc_id}/revoke/3').status_code == 403
-    assert client.post(f'/documents/{doc_id}/delete').status_code == 403
+    assert client.get(f'/documents/{doc_id}/share').status_code == 404
+    assert client.post('/access', data={'document_id': doc_id, 'email': 'stranger@example.test', 'level': 'view'}).status_code == 404
+    assert client.post(f'/documents/{doc_id}/revoke/3').status_code == 404
+    assert client.post(f'/documents/{doc_id}/delete').status_code == 404
 
 
 def test_audit_chain_verifies_and_database_rejects_mutation(client, helpers):
@@ -110,8 +110,8 @@ def test_expired_share_is_denied_and_hidden(client, helpers):
         db.session.commit()
     client.post('/logout')
     helpers['login'](client, 'viewer@example.test', 'ViewerPassword123!')
-    assert client.get(f'/documents/{doc_id}/view').status_code == 403
-    assert client.get(f'/documents/{doc_id}/download').status_code == 403
+    assert client.get(f'/documents/{doc_id}/view').status_code == 404
+    assert client.get(f'/documents/{doc_id}/download').status_code == 404
     shared_page = client.get('/shared')
     assert shared_page.status_code == 200
     assert b'secret.txt' not in shared_page.data
@@ -537,7 +537,7 @@ def test_missing_and_corrupted_external_audit_anchor_fails_verification(client, 
 def test_health_and_admin_console_access_control(client, helpers):
     health = client.get('/health')
     assert health.status_code == 200
-    assert health.get_json()['status'] == 'ok'
+    assert health.get_json() == {'status': 'ok'}
 
     # Regular user cannot access /admin or backup
     helpers['login'](client, 'owner@example.test', 'OwnerPassword123!')
@@ -602,6 +602,128 @@ def test_view_only_cannot_view_non_renderable_binary_file(client, helpers):
     helpers['login'](client, 'viewer@example.test', 'ViewerPassword123!')
     assert client.get(f'/documents/{doc_id}/view').status_code == 403
     assert client.get(f'/documents/{doc_id}/download').status_code == 403
+
+
+def test_exactly_one_audit_entry_per_action(client, helpers):
+    with client.application.app_context():
+        from app.models import User
+        viewer = User.query.filter_by(email='viewer@example.test').first()
+        viewer_id = viewer.id
+        before = AuditLog.query.count()
+
+    helpers['login'](client, 'owner@example.test', 'OwnerPassword123!')
+    with client.application.app_context():
+        assert AuditLog.query.count() == before + 1
+        before = AuditLog.query.count()
+
+    helpers['upload_file'](client, name='counted.txt', content=b'count me')
+    with client.application.app_context():
+        doc_id = Document.query.filter_by(original_name='counted.txt').first().id
+        assert AuditLog.query.count() == before + 1
+        before = AuditLog.query.count()
+
+    client.post(f'/documents/{doc_id}/share', data={'email': 'viewer@example.test', 'level': 'download', 'expires_in': 'never'})
+    with client.application.app_context():
+        assert AuditLog.query.count() == before + 1
+        before = AuditLog.query.count()
+
+    client.get(f'/documents/{doc_id}/view')
+    with client.application.app_context():
+        assert AuditLog.query.count() == before + 1
+        before = AuditLog.query.count()
+
+    client.get(f'/documents/{doc_id}/download')
+    with client.application.app_context():
+        assert AuditLog.query.count() == before + 1
+        before = AuditLog.query.count()
+
+    client.post(f'/documents/{doc_id}/revoke/{viewer_id}')
+    with client.application.app_context():
+        assert AuditLog.query.count() == before + 1
+
+
+def test_security_headers_id_guessing_static_traversal_and_isolation(client, helpers):
+    doc_id = create_owner_document(client, helpers)
+    view_res = client.get(f'/documents/{doc_id}/view')
+    assert view_res.headers.get('X-Frame-Options') == 'SAMEORIGIN'
+    assert 'sandbox' in view_res.headers.get('Content-Security-Policy', '')
+
+    dash_res = client.get('/dashboard')
+    assert dash_res.headers.get('X-Frame-Options') == 'DENY'
+    assert dash_res.headers.get('X-Content-Type-Options') == 'nosniff'
+
+    assert client.get('/static/../.env').status_code == 404
+    assert client.get('/instance/trustvault.db').status_code == 404
+
+    client.post('/logout')
+    helpers['login'](client, 'stranger@example.test', 'StrangerPassword123!')
+    assert client.get(f'/documents/{doc_id}/view').status_code == 404
+    assert client.get('/documents/99999/view').status_code == 404
+
+    audit_page = client.get('/audit')
+    assert b'Uploaded secret.txt' not in audit_page.data
+    assert b'owner@example.test' not in audit_page.data
+    csv_export = client.get('/audit/export')
+    assert b'Uploaded secret.txt' not in csv_export.data
+    assert b'owner@example.test' not in csv_export.data
+
+
+def test_role_mass_assignment_csrf_reshare_and_weak_secret_fail_fast(tmp_path):
+    import io, os, pytest
+    from cachelib import SimpleCache
+    from app import create_app
+    from app.models import User
+
+    old_secret = os.environ.pop('SECRET_KEY', None)
+    try:
+        with pytest.raises(RuntimeError, match='SECRET_KEY must be set'):
+            create_app({'TESTING': False, 'SQLALCHEMY_DATABASE_URI': 'sqlite://'})
+    finally:
+        if old_secret is not None:
+            os.environ['SECRET_KEY'] = old_secret
+
+    upload_dir = tmp_path / 'private_csrf_2'
+    upload_dir.mkdir()
+    app = create_app({
+        'TESTING': True,
+        'WTF_CSRF_ENABLED': True,
+        'SECRET_KEY': 'test-secret-key',
+        'SQLALCHEMY_DATABASE_URI': 'sqlite://',
+        'UPLOAD_FOLDER': str(upload_dir),
+        'SESSION_TYPE': 'cachelib',
+        'SESSION_CACHELIB': SimpleCache(),
+    })
+    c = app.test_client()
+    assert c.post('/documents/1/share', data={'email': 'x@y.test', 'level': 'view'}).status_code == 400
+    assert c.post('/documents/1/revoke/2').status_code == 400
+
+    app.config['WTF_CSRF_ENABLED'] = False
+    c.post('/register', data={
+        'name': 'Mass Assign',
+        'email': 'mass@example.test',
+        'password': 'StrongPassword123!',
+        'confirm_password': 'StrongPassword123!',
+        'role': 'admin',
+    })
+    with app.app_context():
+        u = User.query.filter_by(email='mass@example.test').first()
+        assert u is not None and u.role == 'user'
+
+    u2 = User(name='Recip', email='recip@example.test')
+    u2.set_password('StrongPassword123!')
+    with app.app_context():
+        db.session.add(u2)
+        db.session.commit()
+        recip_id = u2.id
+    c.post('/documents/upload', data={'file': (io.BytesIO(b'reshare doc'), 'reshare.txt')}, content_type='multipart/form-data')
+    with app.app_context():
+        did = Document.query.filter_by(original_name='reshare.txt').first().id
+    c.post(f'/documents/{did}/share', data={'email': 'recip@example.test', 'level': 'view', 'expires_in': 'never'})
+    c.post(f'/documents/{did}/revoke/{recip_id}')
+    c.post(f'/documents/{did}/share', data={'email': 'recip@example.test', 'level': 'download', 'expires_in': 'never'})
+    c.post('/logout')
+    c.post('/login', data={'email': 'recip@example.test', 'password': 'StrongPassword123!'})
+    assert c.get(f'/documents/{did}/download').status_code == 200
 
 
 def test_deleted_document_returns_404_and_clears_bytes(client, helpers):

@@ -6,7 +6,7 @@
       <button type="button" class="view-btn active" data-docs-view="grid">▦ Grid</button>
       <button type="button" class="view-btn" data-docs-view="table">☰ Table</button>
     </div>
-    <a class="btn btn-primary" href="{{ url_for('main.upload') }}">＋ Upload document</a>
+    <a class="btn btn-primary" href="{{ url_for('documents.upload') }}">＋ Upload document</a>
   </div>
 </div>
 <div class="page-art-strip">
@@ -39,13 +39,13 @@
       <div class="doc-card-meta">{{ (doc.size_bytes / 1024)|round(1) }} KB · {{ doc.created_at.strftime('%b %d, %Y') }}</div>
       <div class="doc-card-actions">
         {% if doc.is_available %}
-        <button type="button" class="btn btn-outline btn-xs" data-preview-url="{{ url_for('main.view_document', document_id=doc.id) }}" data-preview-name="{{ doc.original_name }}">◉ View</button>
-        <a class="btn btn-outline btn-xs" href="{{ url_for('main.share', document_id=doc.id) }}">⚿ Share</a>
-        <button type="button" class="btn btn-outline btn-xs" data-copy-url="{{ url_for('main.view_document', document_id=doc.id, _external=True) }}">Copy</button>
+        <button type="button" class="btn btn-outline btn-xs" data-preview-url="{{ url_for('documents.view_document', document_id=doc.id) }}" data-preview-name="{{ doc.original_name }}">◉ View</button>
+        <a class="btn btn-outline btn-xs" href="{{ url_for('sharing.share', document_id=doc.id) }}">⚿ Share</a>
+        <button type="button" class="btn btn-outline btn-xs" data-copy-url="{{ url_for('documents.view_document', document_id=doc.id, _external=True) }}">Copy</button>
         {% else %}
         <span class="revoked-tag" title="Uploaded before persistent storage was enabled">Re-upload needed</span>
         {% endif %}
-        <form method="post" action="{{ url_for('main.delete_document', document_id=doc.id) }}" data-confirm="Delete this document? Active shares will also be revoked.">
+        <form method="post" action="{{ url_for('documents.delete_document', document_id=doc.id) }}" data-confirm="Delete this document? Active shares will also be revoked.">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button class="btn btn-danger-ghost btn-xs" type="submit" title="Delete">✕</button>
         </form>
@@ -69,14 +69,14 @@
           <td class="right">
             <div class="action-group">
               {% if doc.is_available %}
-              <button type="button" class="btn btn-outline btn-xs" data-preview-url="{{ url_for('main.view_document', document_id=doc.id) }}" data-preview-name="{{ doc.original_name }}">Preview</button>
-              <a class="btn btn-outline btn-xs" href="{{ url_for('main.view_document', document_id=doc.id) }}" target="_blank">Tab</a>
-              <a class="btn btn-outline btn-xs" href="{{ url_for('main.share', document_id=doc.id) }}">Share</a>
-              <button type="button" class="btn btn-outline btn-xs" data-copy-url="{{ url_for('main.view_document', document_id=doc.id, _external=True) }}">Copy link</button>
+              <button type="button" class="btn btn-outline btn-xs" data-preview-url="{{ url_for('documents.view_document', document_id=doc.id) }}" data-preview-name="{{ doc.original_name }}">Preview</button>
+              <a class="btn btn-outline btn-xs" href="{{ url_for('documents.view_document', document_id=doc.id) }}" target="_blank">Tab</a>
+              <a class="btn btn-outline btn-xs" href="{{ url_for('sharing.share', document_id=doc.id) }}">Share</a>
+              <button type="button" class="btn btn-outline btn-xs" data-copy-url="{{ url_for('documents.view_document', document_id=doc.id, _external=True) }}">Copy link</button>
               {% else %}
               <span class="revoked-tag" title="Uploaded before persistent storage was enabled">Re-upload needed</span>
               {% endif %}
-              <form method="post" action="{{ url_for('main.delete_document', document_id=doc.id) }}" data-confirm="Delete this document? Active shares will also be revoked.">
+              <form method="post" action="{{ url_for('documents.delete_document', document_id=doc.id) }}" data-confirm="Delete this document? Active shares will also be revoked.">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button class="btn btn-danger-ghost btn-xs" type="submit">Delete</button>
               </form>
@@ -88,7 +88,7 @@
     </table>
   </div>
   {% else %}
-  <div class="empty-state"><div class="empty-icon">▤</div><b>Your library is empty</b><p>Upload a document to get started. It will remain private until shared.</p><a class="btn btn-primary btn-small" href="{{ url_for('main.upload') }}">Upload your first file</a></div>
+  <div class="empty-state"><div class="empty-icon">▤</div><b>Your library is empty</b><p>Upload a document to get started. It will remain private until shared.</p><a class="btn btn-primary btn-small" href="{{ url_for('documents.upload') }}">Upload your first file</a></div>
   {% endif %}
 </section>
 {% endblock %}

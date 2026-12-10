@@ -6,8 +6,8 @@
     <p>Your secure workspace overview — manage files, permissions, and vault security.</p>
   </div>
   <div class="action-group">
-    <a class="btn btn-outline btn-small" href="{{ url_for('main.manage_access') }}">⚿ Manage access</a>
-    <a class="btn btn-primary" href="{{ url_for('main.upload') }}">＋ Upload document</a>
+    <a class="btn btn-outline btn-small" href="{{ url_for('sharing.manage_access') }}">⚿ Manage access</a>
+    <a class="btn btn-primary" href="{{ url_for('documents.upload') }}">＋ Upload document</a>
   </div>
 </div>
 
@@ -31,7 +31,7 @@
 </div>
 
 <div class="dash-quick-bar panel">
-  <form method="post" action="{{ url_for('main.upload') }}" enctype="multipart/form-data" class="dash-quick-upload">
+  <form method="post" action="{{ url_for('documents.upload') }}" enctype="multipart/form-data" class="dash-quick-upload">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="dash-quick-copy">
       <span class="dash-quick-icon">↑</span>
@@ -48,7 +48,7 @@
   <section class="panel">
     <div class="panel-heading">
       <div><h2>Recently uploaded</h2><p>Quick filter, preview, copy link, or share</p></div>
-      <a class="text-link" href="{{ url_for('main.documents') }}">All documents →</a>
+      <a class="text-link" href="{{ url_for('documents.documents') }}">All documents →</a>
     </div>
     {% if recent %}
     <div class="dash-search-wrap">
@@ -60,9 +60,9 @@
         <div class="file-icon">{{ doc.original_name.rsplit('.',1)[-1][:3]|upper }}</div>
         <div class="doc-info"><b>{{ doc.original_name }}</b><small>Uploaded {{ doc.created_at.strftime('%d %b %Y') }} · {{ (doc.size_bytes / 1024)|round(1) }} KB</small></div>
         <div class="action-group">
-          <button type="button" class="btn btn-outline btn-xs" data-preview-url="{{ url_for('main.view_document', document_id=doc.id) }}" data-preview-name="{{ doc.original_name }}">Preview</button>
-          <button type="button" class="btn btn-outline btn-xs" data-copy-url="{{ url_for('main.view_document', document_id=doc.id, _external=True) }}">Copy</button>
-          <a class="btn btn-outline btn-xs" href="{{ url_for('main.share', document_id=doc.id) }}">Share</a>
+          <button type="button" class="btn btn-outline btn-xs" data-preview-url="{{ url_for('documents.view_document', document_id=doc.id) }}" data-preview-name="{{ doc.original_name }}">Preview</button>
+          <button type="button" class="btn btn-outline btn-xs" data-copy-url="{{ url_for('documents.view_document', document_id=doc.id, _external=True) }}">Copy</button>
+          <a class="btn btn-outline btn-xs" href="{{ url_for('sharing.share', document_id=doc.id) }}">Share</a>
         </div>
       </div>
       {% endfor %}
@@ -82,8 +82,8 @@
       <span><i class="dot-img"></i> Images ({{ img_count }})</span>
     </div>
     <div class="action-group" style="justify-content:center;margin-top:16px">
-      <a class="btn btn-primary btn-small" href="{{ url_for('main.audit') }}">View Details →</a>
-      <a class="btn btn-outline btn-small" href="{{ url_for('main.export_audit') }}">↓ Export CSV</a>
+      <a class="btn btn-primary btn-small" href="{{ url_for('audit.audit') }}">View Details →</a>
+      <a class="btn btn-outline btn-small" href="{{ url_for('audit.export_audit') }}">↓ Export CSV</a>
     </div>
   </section>
 </div>

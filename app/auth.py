@@ -261,7 +261,7 @@ def _issue_verification_token(user) -> bool:
 @bp.route('/register', methods=['GET', 'POST'])
 def register():
     if current_user.is_authenticated:
-        return redirect(url_for('main.dashboard'))
+        return redirect(url_for('documents.dashboard'))
     if request.method == 'POST':
         if _is_rate_limited('register', limit=20, window_seconds=300):
             flash('Too many registration attempts. Please wait a few minutes and try again.', 'error')
@@ -307,7 +307,7 @@ def register():
             append_audit(user.id, 'REGISTER', details='Account created')
             db.session.commit()
             flash('Your TrustVault account is ready.', 'success')
-            return redirect(url_for('main.dashboard'))
+            return redirect(url_for('documents.dashboard'))
     return render_template('register.html')
 
 
@@ -342,7 +342,7 @@ def resend_verification():
 @bp.route('/login', methods=['GET', 'POST'])
 def login():
     if current_user.is_authenticated:
-        return redirect(url_for('main.dashboard'))
+        return redirect(url_for('documents.dashboard'))
     unverified_email = request.args.get('unverified', '').strip().lower()
     if request.method == 'POST':
         if _is_rate_limited('login', limit=10, window_seconds=300, record=False):
@@ -360,7 +360,7 @@ def login():
             append_audit(user.id, 'LOGIN', details='Successful login')
             db.session.commit()
             flash('Welcome back.', 'success')
-            return redirect(url_for('main.dashboard'))
+            return redirect(url_for('documents.dashboard'))
         _record_rate_limit_attempt('login')
         flash('Email or password is incorrect.', 'error')
     return render_template('login.html', unverified_email=unverified_email)
@@ -379,7 +379,7 @@ def logout():
 @bp.route('/forgot-password', methods=['GET', 'POST'])
 def forgot_password():
     if current_user.is_authenticated:
-        return redirect(url_for('main.dashboard'))
+        return redirect(url_for('documents.dashboard'))
     submitted = False
     submitted_email = ''
     not_found_email = ''
@@ -425,7 +425,7 @@ def forgot_password():
 @bp.route('/reset-password/<token>', methods=['GET', 'POST'])
 def reset_password(token):
     if current_user.is_authenticated:
-        return redirect(url_for('main.dashboard'))
+        return redirect(url_for('documents.dashboard'))
     token_hash = _hash_reset_token(token)
     reset_entry = PasswordResetToken.query.filter_by(token_hash=token_hash).first()
     if not reset_entry or not reset_entry.is_valid:

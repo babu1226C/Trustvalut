@@ -48,6 +48,8 @@ def create_app(test_config=None):
     )
     if test_config:
         app.config.update(test_config)
+    if not app.testing and not os.getenv('SECRET_KEY'):
+        raise RuntimeError('SECRET_KEY must be set')
     os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
     db.init_app(app)
     Migrate(app, db)
@@ -60,21 +62,40 @@ def create_app(test_config=None):
 
     from . import models
     from .auth import bp as auth_bp
-    from .main import bp as main_bp
+    from .routes import documents_bp, sharing_bp, audit_bp, admin_bp
     app.register_blueprint(auth_bp)
-    app.register_blueprint(main_bp)
+    app.register_blueprint(documents_bp)
+    app.register_blueprint(sharing_bp)
+    app.register_blueprint(audit_bp)
+    app.register_blueprint(admin_bp)
 
-    with app.app_context():
-        if os.getenv('SKIP_CREATE_ALL', '0') != '1':
+    @app.cli.command('make-admin')
+    def make_admin():
+        """Promote an existing account: flask --app run.py make-admin"""
+        import click
+        email = click.prompt('Account email').strip().lower()
+        user = models.User.query.filter_by(email=email).first()
+        if not user:
+            click.echo('No account found. Register it first.')
+            return
+        user.role = 'admin'
+        db.session.commit()
+        click.echo(f'{email} is now an admin.')
+
+    if app.testing:
+        with app.app_context():
             db.create_all()
-            ensure_schema_columns()
             install_audit_guards()
-        admin_email = os.getenv('ADMIN_EMAIL', '').strip().lower()
-        if admin_email:
-            admin_user = models.User.query.filter_by(email=admin_email).first()
-            if admin_user and admin_user.role != 'admin':
-                admin_user.role = 'admin'
-                db.session.commit()
+    elif os.getenv('ADMIN_EMAIL', '').strip():
+        with app.app_context():
+            try:
+                admin_email = os.getenv('ADMIN_EMAIL', '').strip().lower()
+                admin_user = models.User.query.filter_by(email=admin_email).first()
+                if admin_user and admin_user.role != 'admin':
+                    admin_user.role = 'admin'
+                    db.session.commit()
+            except Exception:
+                db.session.rollback()
 
     @app.after_request
     def security_headers(response):
@@ -88,7 +109,7 @@ def create_app(test_config=None):
     def too_large(_):
         from flask import flash, redirect, url_for
         flash('That file is too large. The maximum upload size is 15 MB.', 'error')
-        return redirect(url_for('main.upload'))
+        return redirect(url_for('documents.upload'))
 
     @app.errorhandler(403)
     def forbidden(_):

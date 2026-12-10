@@ -7,3 +7,5 @@ instance/private_uploads/
 flask_session/
 *.pyc
 .DS_Store
+.vscode/
+instance/audit_anchor.jsonl

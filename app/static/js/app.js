@@ -407,6 +407,17 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  document.querySelectorAll('[data-preview-unsupported]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!modal || !modalBody) return;
+      const name = btn.dataset.previewUnsupported || 'Document';
+      if (modalTitle) modalTitle.textContent = name;
+      if (modalNewTab) modalNewTab.hidden = true;
+      modalBody.innerHTML = `<div class="empty-inline"><b>Preview isn't available for this file type</b><p style="margin:8px 0 0">Request download access from the document owner to open this file.</p></div>`;
+      modal.hidden = false;
+    });
+  });
+
   // View-only capture/copy deterrents while modal is open
   modal?.addEventListener('contextmenu', e => {
     if (activeViewOnly) e.preventDefault();

@@ -2,8 +2,8 @@
 <div class="page-heading">
   <div><div class="eyebrow">ADMINISTRATION &amp; MONITORING</div><h1>Admin Console</h1><p>Manage user roles, monitor audit integrity, and export metadata backups.</p></div>
   <div class="action-group">
-    <a class="btn btn-outline" href="{{ url_for('main.health_check') }}" target="_blank">Health JSON ↗</a>
-    <a class="btn btn-primary" href="{{ url_for('main.admin_backup_json') }}">↓ Download JSON Backup</a>
+    <a class="btn btn-outline" href="{{ url_for('audit.health_check') }}" target="_blank">Health JSON ↗</a>
+    <a class="btn btn-primary" href="{{ url_for('admin.admin_backup_json') }}">↓ Download JSON Backup</a>
   </div>
 </div>
 
@@ -37,7 +37,7 @@
           <td><span class="permission-tag {{ 'download' if u.role == 'admin' else 'view' }}">{{ u.role|title }}</span></td>
           <td class="right">
             {% if u.id != current_user.id %}
-            <form method="post" action="{{ url_for('main.admin_toggle_role', user_id=u.id) }}">
+            <form method="post" action="{{ url_for('admin.admin_toggle_role', user_id=u.id) }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button class="btn btn-outline btn-xs" type="submit">{{ 'Demote to User' if u.role == 'admin' else 'Promote to Admin' }}</button>
             </form>

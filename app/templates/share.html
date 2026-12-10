@@ -2,8 +2,8 @@
 <div class="page-heading">
   <div><div class="eyebrow">DOCUMENT PERMISSIONS</div><h1>Manage access</h1><p>Choose who can access <b>{{ doc.original_name }}</b>.</p></div>
   <div class="action-group">
-    <button type="button" class="btn btn-outline" data-copy-url="{{ url_for('main.view_document', document_id=doc.id, _external=True) }}">Copy view link</button>
-    <a class="btn btn-ghost" href="{{ url_for('main.documents') }}">← Back to files</a>
+    <button type="button" class="btn btn-outline" data-copy-url="{{ url_for('documents.view_document', document_id=doc.id, _external=True) }}">Copy view link</button>
+    <a class="btn btn-ghost" href="{{ url_for('documents.documents') }}">← Back to files</a>
   </div>
 </div>
 <div class="share-layout">
@@ -12,7 +12,7 @@
     <form method="post" class="form-stack">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label>Recipient email
-        <div class="recipient-lookup" data-recipient-lookup="{{ url_for('main.lookup_users') }}">
+        <div class="recipient-lookup" data-recipient-lookup="{{ url_for('sharing.lookup_users') }}">
           <input type="email" name="email" placeholder="Type name or email to find registered user" autocomplete="off" required>
           <div class="lookup-suggestions" hidden></div>
           <small class="lookup-status" aria-live="polite"></small>
@@ -65,7 +65,7 @@
           </td>
           <td class="right">
             {% if permission.is_active %}
-            <form method="post" action="{{ url_for('main.revoke', document_id=doc.id, user_id=permission.user_id) }}" data-confirm="Revoke this user's access immediately?">
+            <form method="post" action="{{ url_for('sharing.revoke', document_id=doc.id, user_id=permission.user_id) }}" data-confirm="Revoke this user's access immediately?">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button class="btn btn-danger-ghost btn-xs" type="submit">Revoke</button>
             </form>
@@ -78,6 +78,28 @@
   </div>
   {% else %}
   <div class="empty-inline">This document has not been shared with anyone.</div>
+  {% endif %}
+</section>
+<section class="panel table-panel">
+  <div class="panel-heading"><div><h2>Document audit history</h2><p>Recent server-recorded events for this document.</p></div><span class="private-pill">Append-only</span></div>
+  {% if doc_audit %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>TIMESTAMP (UTC)</th><th>ACTOR</th><th>ACTION</th><th>DETAILS</th></tr></thead>
+      <tbody>
+        {% for entry in doc_audit %}
+        <tr>
+          <td class="nowrap">{{ entry.timestamp.strftime('%d %b %Y, %H:%M:%S') }}</td>
+          <td>{{ entry.actor.name if entry.actor else 'System' }}</td>
+          <td><span class="event-tag">{{ entry.action }}</span></td>
+          <td class="detail-cell">{{ entry.details }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-inline">No audit events recorded for this document yet.</div>
   {% endif %}
 </section>
 {% endblock %}

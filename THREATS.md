@@ -2,56 +2,27 @@
 
 ## Scope and assets
 
-Assets: confidential uploaded files, account credentials, active permission records, session cookies and audit history. Trust boundaries: browser to Flask application, Flask application to PostgreSQL, and Flask application to private file storage.
+Assets: confidential uploaded files, account credentials, active permission records, session cookies, and audit history. Trust boundaries: browser to Flask application, Flask application to PostgreSQL, and Flask application to private file storage.
 
-## Threats, controls and proof
+## Threats, controls, tests and residual risk
 
-| Threat | Control | Test / evidence |
-|---|---|---|
-| Guessing or changing document IDs (G1) | Every view/download route loads the document and checks owner or current active permission on the server. Files are outside `static/`. | `test_private_document_is_denied_to_other_user`; `test_view_permission_cannot_download` |
-| Direct API request bypasses hidden UI controls (G1/G3) | Authorization is performed in the Flask route; frontend visibility is not trusted. | Tests call the Flask endpoints directly with a recipient session. Repeat against deployed URL with separate accounts. |
-| Reusing a link after revoke (G2) | No bearer file URL is issued. Every request re-queries the active permission row. | `test_revocation_blocks_old_view_and_download_routes` |
-| Recipient changes another user's sharing (G4) | Share (`/documents/<id>/share`, `/access`), revoke, and delete routes call `can_manage()` and require owner or admin. | `test_non_owner_cannot_share_revoke_or_delete` |
-| Same-origin preview vs clickjacking | Global `X-Frame-Options: DENY` on all routes except `/documents/<id>/view`, which uses `X-Frame-Options: SAMEORIGIN` and `Content-Security-Policy: frame-ancestors 'self'`. | Verified in `app/main.py` `view_document()` and `app/__init__.py` `security_headers()`. |
-| Password reset & opt-in email verification | Tokens are `secrets.token_urlsafe(32)`, stored as SHA-256 hashes, single-use (`used_at`), expire in 30 minutes; email verification is opt-in via `REQUIRE_EMAIL_VERIFICATION=true` (off by default so testers with throwaway emails can sign in immediately). | `test_forgot_and_reset_password_flow`; `test_email_verification_required_for_new_registration`; `test_default_registration_allows_immediate_login` |
-| Brute-force auth attempts & IP spoofing | Persistent DB-backed sliding-window rate limiter (`RateLimitAttempt`) behind `ProxyFix(x_for=1)` counting failed `/login` attempts (`10`/5m), `/forgot-password` (`10`/5m), and `/register` (`20`/5m). | `test_auth_endpoints_rate_limit_brute_force`; `test_rate_limit_ignores_spoofed_x_forwarded_for` |
-| Account enumeration | `/register` and `/forgot-password` return uniform non-enumerating messages regardless of whether an email exists. | `test_forgot_and_reset_password_flow`; `test_email_verification_required_for_new_registration` |
-| Stored XSS via client MIME spoofing | `MIME_BY_EXT` derives MIME type from the validated extension on both upload and serve, forces `attachment` for non-PDF/image types, and adds `Content-Security-Policy: frame-ancestors 'self'; sandbox`. | `test_stored_xss_mime_spoofing_is_blocked` |
-| Deleted file access & residual bytes | `delete_document()` revokes shares, deletes the disk file, clears `Document.file_data = None`, and returns `404` to prior recipients. | `test_deleted_document_returns_404_and_clears_bytes` |
-| View-only user downloads (G3) | Download route requires permission level exactly `download`; `view` is insufficient. View-only modal adds forensic watermarks, focus-blur, and print/copy deterrents. | `test_view_permission_cannot_download` |
-| Unauthorized file type / oversized / spoofed upload | Extension allowlist, Flask `MAX_CONTENT_LENGTH` (15 MB), and `_validate_file_magic()` magic-byte, EICAR signature, PDF `/JavaScript`/`/OpenAction`, XML `<!ENTITY`, and ZIP macro/executable inspection. | `test_expanded_file_and_image_types_upload_and_share` (rejects `.exe`, spoofed `.png`/`.pdf`, EICAR, PDF JS, and `vbaProject.bin`); `test_oversized_upload_is_rejected` |
-| Session theft / CSRF | HTTP-only, SameSite cookies; secure cookie flag for HTTPS; Flask-WTF CSRF protection on state-changing forms. | `test_csrf_protection_and_security_headers` (verifies `400` on missing CSRF token and `X-Frame-Options` / `X-Content-Type-Options`) |
-| Audit entry alteration or deletion (G5) | SHA-256 previous-hash chain serialized with `pg_advisory_xact_lock(727001)` (PostgreSQL) / `BEGIN IMMEDIATE` (SQLite); triggers reject `UPDATE`/`DELETE` (also in Alembic migration `c7a1f3b92e10`); no admin repair/rewrite route; HMAC-SHA256 external anchor (`REQUIRE_EXTERNAL_ANCHOR=true` enforces presence). | `test_audit_chain_verifies_and_database_rejects_mutation`; `test_audit_trail_records_all_security_actions`; `test_external_audit_anchor_detects_full_table_rewrite`; `test_missing_and_corrupted_external_audit_anchor_fails_verification` |
-| Admin console & monitoring | Role-gated `/admin` console, `/admin/backup.json` metadata export, and `/health` JSON monitoring endpoint. | `test_health_and_admin_console_access_control` |
-| Malicious insider rewrites the whole database | Hash chain detects ordinary row edits but cannot defeat a database superuser rewriting all rows and hashes. | Production hardening: anchor chain head outside the database in independently controlled immutable storage; test restoration and verification. |
-| Public storage exposure | Random stored filename, private upload directory, no static route or public object URL. | Inspect deployment bucket/disk ACLs and try to access the storage path without the app session. |
+| Threat | Control | Tested by (test name) | Residual risk |
+|---|---|---|---|
+| Guessing or changing document IDs (G1) | `authorize(doc, user, action)` in `app/permissions.py` checks owner/admin or active permission; missing, deleted, or unshared IDs all return `404`. | `test_private_document_is_denied_to_other_user`; `test_security_headers_id_guessing_static_traversal_and_isolation` | An admin account is an explicitly privileged reader across documents. |
+| Direct API / path traversal bypass (G1/G3) | Files live outside `static/` under random UUID names and PostgreSQL `file_data`; `/static/..` and `/instance/..` return `404`. | `test_security_headers_id_guessing_static_traversal_and_isolation`; `test_view_permission_cannot_download` | Requires host/platform to keep `UPLOAD_FOLDER` outside any public web root. |
+| Reusing a link after revoke or expiry (G2) | No bearer file URLs or share tokens exist. Every request re-queries `Permission` for `revoked=False` and `expires_at`. | `test_revocation_blocks_old_view_and_download_routes`; `test_expired_share_is_denied_and_hidden`; `test_role_mass_assignment_csrf_reshare_and_weak_secret_fail_fast` | Revocation blocks future requests immediately; it cannot delete a copy downloaded beforehand. |
+| Non-owner shares, revokes, or deletes (G4) | `/documents/<id>/share`, `POST /access`, `/revoke`, and `/delete` call `authorize(doc, current_user, 'manage')` and return `404` to non-owners. | `test_non_owner_cannot_share_revoke_or_delete` | Compromised owner credentials allow management until password reset or logout. |
+| View-only user downloads or previews binary files (G3) | `/download` requires `level == 'download'` (`403` otherwise); `/view` refuses `view`-only access on non-renderable types (`.zip`, `.docx`) with `403`. | `test_view_permission_cannot_download`; `test_view_only_cannot_view_non_renderable_binary_file` | Browser-based view-only adds watermarks and focus-blur deterrents, but cannot stop OS screenshots or phone photos. |
+| Stored XSS via client MIME spoofing | `MIME_BY_EXT` derives MIME type from validated extension on upload & serve; `SAFE_TEXT` serves as `text/plain; charset=utf-8` with `CSP: frame-ancestors 'self'; sandbox`. | `test_stored_xss_mime_spoofing_is_blocked` | Future additions to `SAFE_INLINE` must avoid active-script types like SVG/HTML. |
+| Same-origin preview vs clickjacking | Global `X-Frame-Options: DENY` on all routes except `/documents/<id>/view`, which sets `X-Frame-Options: SAMEORIGIN` and `sandbox` CSP. | `test_security_headers_id_guessing_static_traversal_and_isolation`; `test_csrf_protection_and_security_headers` | Legacy browsers ignoring `frame-ancestors` still honor `SAMEORIGIN`. |
+| Unauthorized file type / malware / oversized upload | Extension allowlist, 15 MB `MAX_CONTENT_LENGTH`, and `validate_file_magic()` checking magic bytes, executables, EICAR, PDF JS, XML `<!ENTITY`, and ZIP macros. | `test_expanded_file_and_image_types_upload_and_share`; `test_oversized_upload_is_rejected` | Not a full antivirus engine (no ClamAV daemon on Render Free tier). |
+| Brute-force auth & `X-Forwarded-For` spoofing | Persistent DB-backed `RateLimitAttempt` behind `ProxyFix(x_for=1)` counting failed `/login` (`10`/5m), `/forgot-password` (`10`/5m), and `/register` (`20`/5m). | `test_auth_endpoints_rate_limit_brute_force`; `test_rate_limit_ignores_spoofed_x_forwarded_for` | High-volume distributed attacks across many IPs require upstream WAF/CDN rate limiting. |
+| Account enumeration & role mass-assignment | `/forgot-password` returns a uniform message; `/register` ignores `role` form fields (`role='user'` always); `/api/users/lookup` requires auth + 2+ chars. | `test_forgot_and_reset_password_flow`; `test_role_mass_assignment_csrf_reshare_and_weak_secret_fail_fast` | Authenticated users can still look up up to 5 matching recipients by 2+ character prefix. |
+| Session theft, weak secret, & CSRF | Fail-fast if `SECRET_KEY` is unset in production; HTTP-only, SameSite, Secure cookies; Flask-WTF CSRF on state-changing routes. | `test_csrf_protection_and_security_headers`; `test_role_mass_assignment_csrf_reshare_and_weak_secret_fail_fast` | Requires `SESSION_COOKIE_SECURE=true` over HTTPS in production. |
+| Deleted file residual bytes | `delete_document()` sets `is_deleted=True`, clears `file_data=None`, removes disk file, revokes shares, and returns `404`. | `test_deleted_document_returns_404_and_clears_bytes` | Database backups taken before deletion may still retain old rows. |
+| Audit entry alteration, deletion, or isolation (G5) | Canonical SHA-256 hash chain with `pg_advisory_xact_lock(727001)` / `BEGIN IMMEDIATE`, DB triggers in Alembic migration `c7a1f3b92e10`, no repair route, HMAC external anchor, and owner/actor-scoped `/audit`. | `test_audit_chain_verifies_and_database_rejects_mutation`; `test_exactly_one_audit_entry_per_action`; `test_missing_and_corrupted_external_audit_anchor_fails_verification`; `test_security_headers_id_guessing_static_traversal_and_isolation` | A database superuser can drop triggers and rewrite all rows; on Render Free tier without `AUDIT_ANCHOR_URL`, local `audit_anchor.jsonl` resets on container restarts. |
+| Admin console & minimal health endpoint | Role-gated `/admin` console and `/admin/backup.json`; public `/health` returns only `{"status": "ok"}`. | `test_health_and_admin_console_access_control` | `ADMIN_EMAIL` auto-promotes on startup if configured—owner must register that email first. |
 
-## Authorization rules
+## Live deployment verification (`tests/live_check.py`)
 
-1. The owner can view and download their own non-deleted document.
-2. An admin can manage and access documents as an explicitly privileged role.
-3. A recipient with an active `view` permission can view, but cannot download.
-4. A recipient with an active `download` permission can view and download.
-5. A revoked, missing or unknown permission grants no access.
-6. Only the owner or an admin can share, revoke or delete a document.
-
-## Audit event policy
-
-The application appends audit records for registration, successful login, logout, upload, share, revoke, view, download, denied file access and delete. Each record contains actor (nullable for system-originated events), action, document reference (nullable for account events), timestamp, details, previous hash and entry hash. The audit page is read-only. Database triggers reject UPDATE and DELETE statements.
-
-## Known limitations and next hardening steps
-
-- Revocation prevents future server requests; it cannot recall downloaded or OS-screenshotted content.
-- `AUDIT_ANCHOR_URL` and `AUDIT_ANCHOR_SECRET` (with `REQUIRE_EXTERNAL_ANCHOR=true`) should be configured to an independently controlled immutable store in production; on Render Free tier without a persistent disk, local `audit_anchor.jsonl` is ephemeral across restarts.
-- Add an antivirus/malware scanner (e.g., ClamAV) and centralized alerting before regulated production use.
-- Run the full security suite against the deployed URL and inspect actual cloud storage permissions before submission.
-
-## Live deployment verification (`https://trustvalut-9aq8.onrender.com/`)
-
-Verified on `2026-12-10` against the live Render deployment using two separate registered accounts (`verify_owner_*` and `verify_viewer_*`):
-
-- **G1 (Unauthorised access):** Unshared viewer received `403` on `/documents/<id>/view` and `/documents/<id>/download`.
-- **G2 (Immediate revocation):** After owner revoked viewer access, both `/documents/<id>/view` and `/documents/<id>/download` immediately returned `403`.
-- **G3 (Permission levels):** With `view` permission, `/documents/<id>/view` returned `200` and `/documents/<id>/download` returned `403`; after upgrading to `download`, `/documents/<id>/download` returned `200` (`attachment; filename=...`).
-- **G4 (Owners only):** Non-owner received `403` on `GET /documents/<id>/share`, `POST /access`, and `POST /documents/<id>/delete`.
-- **G5 (Audit trail):** `/audit` recorded `UPLOAD`, `SHARE`, `VIEW`, `ACCESS_DENIED`, `DOWNLOAD`, and `REVOKE`, and `X-Frame-Options: DENY` was confirmed on `/` (`SAMEORIGIN` on `/documents/<id>/view`).
+Automated end-to-end HTTP checks against the live Render deployment (`https://trustvalut-9aq8.onrender.com/`) are implemented in [tests/live_check.py](file:///x:/trustvault_project/tests/live_check.py), verifying `/health`, two-account registration, G1 (`404` on unshared `/view` and `/download`), G4 (`404` on non-owner `/share` and `POST /access`), G3 (`200` on shared `/view`, `403` on view-only `/download`), G2 (`404` immediately after revoke), G5 (`/audit` isolation), and stale session rejection after `/logout`.
