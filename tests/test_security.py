@@ -254,6 +254,23 @@ def test_expanded_file_and_image_types_upload_and_share(client, helpers):
     spoofed_pdf = helpers['upload_file'](client, name='fake.pdf', content=b'plain text pretending to be pdf')
     assert b'File content does not match its extension' in spoofed_pdf.data
 
+    eicar_txt = helpers['upload_file'](
+        client,
+        name='eicar.txt',
+        content=b'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*',
+    )
+    assert b'File content does not match its extension' in eicar_txt.data
+
+    js_pdf = helpers['upload_file'](client, name='evil.pdf', content=b'%PDF-1.4\n1 0 obj << /OpenAction << /S /JavaScript >> >>')
+    assert b'File content does not match its extension' in js_pdf.data
+
+    import io, zipfile
+    macro_buf = io.BytesIO()
+    with zipfile.ZipFile(macro_buf, 'w') as zf:
+        zf.writestr('word/vbaProject.bin', b'macro')
+    macro_docx = helpers['upload_file'](client, name='macro.docx', content=macro_buf.getvalue())
+    assert b'File content does not match its extension' in macro_docx.data
+
     with client.application.app_context():
         doc = Document.query.filter_by(original_name='pic.jpg').first()
         assert doc is not None

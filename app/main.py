@@ -2,6 +2,7 @@ import csv
 import io
 import os
 import uuid
+import zipfile
 from datetime import datetime, timedelta, timezone
 from flask import Blueprint, render_template, request, redirect, url_for, flash, current_app, send_file, abort, Response, jsonify
 from flask_login import login_required, current_user
@@ -43,16 +44,42 @@ _MAGIC_PREFIXES = {
     '7z': (b"7z\xbc\xaf'\x1c",),
 }
 _EXECUTABLE_PREFIXES = (b'MZ', b'\x7fELF', b'\xca\xfe\xba\xbe', b'\xcf\xfa\xed\xfe', b'#!')
+_DANGEROUS_ARCHIVE_EXTS = {'.exe', '.dll', '.bat', '.cmd', '.ps1', '.vbs', '.js', '.jse', '.scr', '.msi', '.sh'}
+_EICAR_SIG = b'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'
 
 
 def _validate_file_magic(ext: str, raw_bytes: bytes) -> bool:
-    """Validate that file content magic bytes match the declared extension and are not executables."""
+    """Validate file magic bytes, reject executables, and scan for EICAR/macros/active PDF scripts/XXE."""
+    if _EICAR_SIG in raw_bytes:
+        return False
     if any(raw_bytes.startswith(sig) for sig in _EXECUTABLE_PREFIXES):
         return False
+    if ext == 'pdf':
+        if not raw_bytes.startswith(b'%PDF-'):
+            return False
+        lowered = raw_bytes.lower()
+        if any(tok in lowered for tok in (b'/javascript', b'/js ', b'/js\n', b'/launch', b'/openaction')):
+            return False
+        return True
     if ext == 'webp':
         return len(raw_bytes) >= 12 and raw_bytes[:4] == b'RIFF' and raw_bytes[8:12] == b'WEBP'
     if ext in {'heic', 'avif'}:
         return len(raw_bytes) >= 8 and raw_bytes[4:8] == b'ftyp'
+    if ext in {'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'zip'}:
+        if not any(raw_bytes.startswith(sig) for sig in _MAGIC_PREFIXES[ext]):
+            return False
+        if len(raw_bytes) > 22:
+            try:
+                with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
+                    for info in zf.infolist():
+                        name_l = info.filename.lower()
+                        if '..' in info.filename or name_l.endswith('vbaproject.bin'):
+                            return False
+                        if any(name_l.endswith(bad_ext) for bad_ext in _DANGEROUS_ARCHIVE_EXTS):
+                            return False
+            except zipfile.BadZipFile:
+                pass
+        return True
     if ext in _MAGIC_PREFIXES:
         return any(raw_bytes.startswith(sig) for sig in _MAGIC_PREFIXES[ext])
     if ext in {'txt', 'csv', 'md', 'json', 'xml'}:
@@ -65,8 +92,11 @@ def _validate_file_magic(ext: str, raw_bytes: bytes) -> bool:
         stripped = text.lstrip('\ufeff \t\r\n')
         if ext == 'json' and stripped and stripped[0] not in '{[':
             return False
-        if ext == 'xml' and stripped and not stripped.startswith('<'):
-            return False
+        if ext == 'xml':
+            if stripped and not stripped.startswith('<'):
+                return False
+            if '<!entity' in text.lower():
+                return False
         return True
     return True
 
