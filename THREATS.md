@@ -40,3 +40,13 @@ The application appends audit records for registration, successful login, logout
 - A hash chain without an external anchor cannot prove integrity against a database superuser capable of rewriting the full database. Anchor the chain head in a separately administered immutable service.
 - Add rate limiting, email verification, malware scanning, MIME/content sniffing, security headers, centralized monitoring, encrypted backups and periodic restore tests before production use.
 - Run the full security suite against the deployed URL and inspect actual cloud storage permissions before submission.
+
+## Live deployment verification (`https://trustvalut-9aq8.onrender.com/`)
+
+Verified on `2026-12-10` against the live Render deployment using two separate registered accounts (`verify_owner_*` and `verify_viewer_*`):
+
+- **G1 (Unauthorised access):** Unshared viewer received `403` on `/documents/<id>/view` and `/documents/<id>/download`.
+- **G2 (Immediate revocation):** After owner revoked viewer access, both `/documents/<id>/view` and `/documents/<id>/download` immediately returned `403`.
+- **G3 (Permission levels):** With `view` permission, `/documents/<id>/view` returned `200` and `/documents/<id>/download` returned `403`; after upgrading to `download`, `/documents/<id>/download` returned `200` (`attachment; filename=...`).
+- **G4 (Owners only):** Non-owner received `403` on `GET /documents/<id>/share`, `POST /access`, and `POST /documents/<id>/delete`.
+- **G5 (Audit trail):** `/audit` recorded `UPLOAD`, `SHARE`, `VIEW`, `ACCESS_DENIED`, `DOWNLOAD`, and `REVOKE`, and `X-Frame-Options: DENY` was confirmed on `/` (`SAMEORIGIN` on `/documents/<id>/view`).
