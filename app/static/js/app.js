@@ -380,8 +380,27 @@ document.addEventListener('DOMContentLoaded', () => {
       } else if (ext === 'pdf') {
         setViewOnlyShield(isViewOnly, watermarkLabel);
         renderPdfPreview(url, name, watermarkLabel);
+      } else if (['txt', 'csv', 'md', 'json', 'xml', 'rtf'].includes(ext)) {
+        modalBody.innerHTML = '<div class="empty-inline"><b>Loading text preview...</b></div>';
+        setViewOnlyShield(isViewOnly, watermarkLabel);
+        fetch(url, { credentials: 'same-origin' })
+          .then(resp => {
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            return resp.text();
+          })
+          .then(text => {
+            modalBody.innerHTML = '';
+            const pre = document.createElement('pre');
+            pre.className = 'text-preview-box';
+            pre.textContent = text;
+            modalBody.appendChild(pre);
+            setViewOnlyShield(isViewOnly, watermarkLabel);
+          })
+          .catch(() => {
+            modalBody.innerHTML = '<div class="empty-inline"><b>Preview unavailable</b><p style="margin:8px 0 0">Unable to load text preview.</p></div>';
+          });
       } else {
-        modalBody.innerHTML = `<iframe src="${url}" title="${name}"></iframe>`;
+        modalBody.innerHTML = `<div class="empty-inline"><b>Preview not supported for .${ext} files</b><p style="margin:8px 0 0">In-app preview supports PDF, images, and text files. Use Download when permitted.</p></div>`;
         setViewOnlyShield(isViewOnly, watermarkLabel);
       }
       modal.hidden = false;
