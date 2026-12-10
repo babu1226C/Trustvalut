@@ -64,9 +64,10 @@ def create_app(test_config=None):
     app.register_blueprint(main_bp)
 
     with app.app_context():
-        db.create_all()
-        ensure_schema_columns()
-        install_audit_guards()
+        if os.getenv('SKIP_CREATE_ALL', '0') != '1':
+            db.create_all()
+            ensure_schema_columns()
+            install_audit_guards()
 
     @app.after_request
     def security_headers(response):
