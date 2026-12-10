@@ -122,6 +122,14 @@ class EmailVerificationToken(db.Model):
         return self.used_at is None and as_utc(self.expires_at) > utcnow()
 
 
+class RateLimitAttempt(db.Model):
+    __tablename__ = 'rate_limit_attempts'
+    id = db.Column(db.Integer, primary_key=True)
+    scope = db.Column(db.String(40), nullable=False, index=True)
+    ip_hash = db.Column(db.String(64), nullable=False, index=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+
+
 @login_manager.user_loader
 def load_user(user_id):
     return db.session.get(User, int(user_id))

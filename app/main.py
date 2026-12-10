@@ -18,6 +18,58 @@ ALLOWED_EXTENSIONS = IMAGE_EXTENSIONS | {
     'json', 'xml', 'zip', 'rar', '7z',
 }
 
+_MAGIC_PREFIXES = {
+    'pdf': (b'%PDF-',),
+    'png': (b'\x89PNG\r\n\x1a\n',),
+    'jpg': (b'\xff\xd8\xff',),
+    'jpeg': (b'\xff\xd8\xff',),
+    'gif': (b'GIF87a', b'GIF89a'),
+    'bmp': (b'BM',),
+    'ico': (b'\x00\x00\x01\x00',),
+    'tif': (b'II*\x00', b'MM\x00*'),
+    'tiff': (b'II*\x00', b'MM\x00*'),
+    'docx': (b'PK\x03\x04', b'PK\x05\x06'),
+    'xlsx': (b'PK\x03\x04', b'PK\x05\x06'),
+    'pptx': (b'PK\x03\x04', b'PK\x05\x06'),
+    'odt': (b'PK\x03\x04', b'PK\x05\x06'),
+    'ods': (b'PK\x03\x04', b'PK\x05\x06'),
+    'odp': (b'PK\x03\x04', b'PK\x05\x06'),
+    'zip': (b'PK\x03\x04', b'PK\x05\x06'),
+    'doc': (b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1',),
+    'xls': (b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1',),
+    'ppt': (b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1',),
+    'rtf': (b'{\\rtf',),
+    'rar': (b'Rar!\x1a\x07',),
+    '7z': (b"7z\xbc\xaf'\x1c",),
+}
+_EXECUTABLE_PREFIXES = (b'MZ', b'\x7fELF', b'\xca\xfe\xba\xbe', b'\xcf\xfa\xed\xfe', b'#!')
+
+
+def _validate_file_magic(ext: str, raw_bytes: bytes) -> bool:
+    """Validate that file content magic bytes match the declared extension and are not executables."""
+    if any(raw_bytes.startswith(sig) for sig in _EXECUTABLE_PREFIXES):
+        return False
+    if ext == 'webp':
+        return len(raw_bytes) >= 12 and raw_bytes[:4] == b'RIFF' and raw_bytes[8:12] == b'WEBP'
+    if ext in {'heic', 'avif'}:
+        return len(raw_bytes) >= 8 and raw_bytes[4:8] == b'ftyp'
+    if ext in _MAGIC_PREFIXES:
+        return any(raw_bytes.startswith(sig) for sig in _MAGIC_PREFIXES[ext])
+    if ext in {'txt', 'csv', 'md', 'json', 'xml'}:
+        if b'\x00' in raw_bytes:
+            return False
+        try:
+            text = raw_bytes.decode('utf-8')
+        except UnicodeDecodeError:
+            return False
+        stripped = text.lstrip('\ufeff \t\r\n')
+        if ext == 'json' and stripped and stripped[0] not in '{[':
+            return False
+        if ext == 'xml' and stripped and not stripped.startswith('<'):
+            return False
+        return True
+    return True
+
 
 def is_admin():
     return current_user.is_authenticated and current_user.role == 'admin'
@@ -110,6 +162,9 @@ def upload():
             return redirect(url_for('main.upload'))
         stored_name = uuid.uuid4().hex
         raw_bytes = file.read()
+        if not _validate_file_magic(ext, raw_bytes):
+            flash('File content does not match its extension or is not permitted.', 'error')
+            return redirect(url_for('main.upload'))
         path = os.path.join(current_app.config['UPLOAD_FOLDER'], stored_name)
         with open(path, 'wb') as out_f:
             out_f.write(raw_bytes)

@@ -231,13 +231,28 @@ def test_forgot_and_reset_password_flow(client, helpers):
 
 def test_expanded_file_and_image_types_upload_and_share(client, helpers):
     helpers['login'](client, 'owner@example.test', 'OwnerPassword123!')
-    for fname in ('photo.png', 'pic.jpg', 'scan.jpeg', 'banner.webp', 'sheet.xlsx', 'deck.pptx', 'archive.zip'):
-        up = helpers['upload_file'](client, name=fname, content=b'sample-bytes')
+    valid_samples = {
+        'photo.png': b'\x89PNG\r\n\x1a\nsample',
+        'pic.jpg': b'\xff\xd8\xff\xe0sample',
+        'scan.jpeg': b'\xff\xd8\xff\xe1sample',
+        'banner.webp': b'RIFF\x00\x00\x00\x00WEBPsample',
+        'sheet.xlsx': b'PK\x03\x04sample',
+        'deck.pptx': b'PK\x03\x04sample',
+        'archive.zip': b'PK\x03\x04sample',
+    }
+    for fname, sample in valid_samples.items():
+        up = helpers['upload_file'](client, name=fname, content=sample)
         assert up.status_code == 200
         assert fname.encode() in up.data
 
     bad = helpers['upload_file'](client, name='payload.exe', content=b'MZ')
     assert b'Unsupported file type' in bad.data
+
+    spoofed_png = helpers['upload_file'](client, name='malware.png', content=b'MZ\x90\x00not-a-png')
+    assert b'File content does not match its extension' in spoofed_png.data
+
+    spoofed_pdf = helpers['upload_file'](client, name='fake.pdf', content=b'plain text pretending to be pdf')
+    assert b'File content does not match its extension' in spoofed_pdf.data
 
     with client.application.app_context():
         doc = Document.query.filter_by(original_name='pic.jpg').first()
@@ -350,7 +365,8 @@ def test_email_verification_required_for_new_registration(client):
     from app.auth import clear_rate_limits, _hash_reset_token
     from app.models import User, EmailVerificationToken
     import secrets
-    clear_rate_limits()
+    with client.application.app_context():
+        clear_rate_limits()
 
     reg = client.post('/register', data={
         'name': 'New User',
@@ -393,7 +409,8 @@ def test_email_verification_required_for_new_registration(client):
 
 def test_auth_endpoints_rate_limit_brute_force(client):
     from app.auth import clear_rate_limits
-    clear_rate_limits()
+    with client.application.app_context():
+        clear_rate_limits()
     client.application.config['ENABLE_RATE_LIMIT_IN_TESTS'] = True
 
     # /login allows 10 attempts, 11th returns 429
@@ -416,4 +433,17 @@ def test_auth_endpoints_rate_limit_brute_force(client):
         assert r.status_code == 200
     limited_reg = client.post('/register', data={'name': 'A', 'email': 'bad@example.test', 'password': 'short', 'confirm_password': 'short'})
     assert limited_reg.status_code == 429
-    clear_rate_limits()
+    with client.application.app_context():
+        clear_rate_limits()
+
+
+def test_external_audit_anchor_detects_full_table_rewrite(client, helpers):
+    from sqlalchemy import text
+    create_owner_document(client, helpers)
+    with client.application.app_context():
+        assert verify_audit_chain() is True
+        # Simulate a DB superuser dropping triggers and wiping/rewriting audit_logs
+        db.session.execute(text("DROP TRIGGER IF EXISTS audit_no_delete"))
+        db.session.execute(text("DELETE FROM audit_logs"))
+        db.session.commit()
+        assert verify_audit_chain() is False

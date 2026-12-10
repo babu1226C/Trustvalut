@@ -4,49 +4,54 @@ import os
 import secrets
 import smtplib
 import socket
-import threading
-import time
 import urllib.request
-from collections import defaultdict
 from datetime import timedelta
 from email.message import EmailMessage
 
 from flask import Blueprint, render_template, request, redirect, url_for, flash, current_app
 from flask_login import login_user, logout_user, current_user
 from . import db
-from .models import User, PasswordResetToken, EmailVerificationToken, utcnow
+from .models import User, PasswordResetToken, EmailVerificationToken, RateLimitAttempt, utcnow
 from .audit import append_audit
 
 bp = Blueprint('auth', __name__)
-_RATE_LOCK = threading.Lock()
-_RATE_BUCKETS: dict[tuple[str, str], list[float]] = defaultdict(list)
 
 
 def clear_rate_limits():
-    """Clear in-memory rate-limit state (used in tests)."""
-    with _RATE_LOCK:
-        _RATE_BUCKETS.clear()
+    """Clear DB-backed rate-limit attempts (used in tests)."""
+    RateLimitAttempt.query.delete()
+    db.session.commit()
 
 
-def _client_ip() -> str:
+def _client_ip_hash() -> str:
     forwarded = request.headers.get('X-Forwarded-For', '').split(',')[0].strip()
-    return forwarded or request.remote_addr or 'unknown'
+    raw_ip = forwarded or request.remote_addr or 'unknown'
+    return hashlib.sha256(raw_ip.encode('utf-8')).hexdigest()
 
 
 def _is_rate_limited(scope: str, limit: int, window_seconds: int = 300) -> bool:
-    """Return True if the client IP exceeded `limit` attempts in `window_seconds`."""
+    """Persistent DB-backed sliding-window rate limiter shared across workers."""
     if current_app.testing and not current_app.config.get('ENABLE_RATE_LIMIT_IN_TESTS'):
         return False
-    now = time.monotonic()
-    key = (scope, _client_ip())
-    with _RATE_LOCK:
-        recent = [ts for ts in _RATE_BUCKETS[key] if now - ts < window_seconds]
-        if len(recent) >= limit:
-            _RATE_BUCKETS[key] = recent
-            return True
-        recent.append(now)
-        _RATE_BUCKETS[key] = recent
-        return False
+    now = utcnow()
+    cutoff = now - timedelta(seconds=window_seconds)
+    ip_hash = _client_ip_hash()
+    RateLimitAttempt.query.filter(
+        RateLimitAttempt.scope == scope,
+        RateLimitAttempt.ip_hash == ip_hash,
+        RateLimitAttempt.created_at < cutoff,
+    ).delete()
+    recent_count = RateLimitAttempt.query.filter(
+        RateLimitAttempt.scope == scope,
+        RateLimitAttempt.ip_hash == ip_hash,
+        RateLimitAttempt.created_at >= cutoff,
+    ).count()
+    if recent_count >= limit:
+        db.session.commit()
+        return True
+    db.session.add(RateLimitAttempt(scope=scope, ip_hash=ip_hash, created_at=now))
+    db.session.commit()
+    return False
 
 
 def _hash_reset_token(raw_token: str) -> str:
