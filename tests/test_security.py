@@ -274,6 +274,7 @@ def test_expanded_file_and_image_types_upload_and_share(client, helpers):
 
 
 def test_oversized_upload_is_rejected(tmp_path):
+    from cachelib import SimpleCache
     from app import create_app
     from app.models import User
     upload_dir = tmp_path / 'private_413'
@@ -284,7 +285,8 @@ def test_oversized_upload_is_rejected(tmp_path):
         'SECRET_KEY': 'test-secret-key',
         'SQLALCHEMY_DATABASE_URI': 'sqlite://',
         'UPLOAD_FOLDER': str(upload_dir),
-        'SESSION_TYPE': 'filesystem',
+        'SESSION_TYPE': 'cachelib',
+        'SESSION_CACHELIB': SimpleCache(),
         'MAX_CONTENT_LENGTH': 64,
     })
     with small_app.app_context():
@@ -309,6 +311,7 @@ def test_oversized_upload_is_rejected(tmp_path):
 
 
 def test_csrf_protection_and_security_headers(tmp_path):
+    from cachelib import SimpleCache
     from app import create_app
     upload_dir = tmp_path / 'private_csrf'
     upload_dir.mkdir()
@@ -318,7 +321,8 @@ def test_csrf_protection_and_security_headers(tmp_path):
         'SECRET_KEY': 'test-secret-key',
         'SQLALCHEMY_DATABASE_URI': 'sqlite://',
         'UPLOAD_FOLDER': str(upload_dir),
-        'SESSION_TYPE': 'filesystem',
+        'SESSION_TYPE': 'cachelib',
+        'SESSION_CACHELIB': SimpleCache(),
     })
     c = csrf_app.test_client()
     login_page = c.get('/login')

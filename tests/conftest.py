@@ -1,5 +1,6 @@
 import io
 import pytest
+from cachelib import SimpleCache
 from app import create_app, db
 from app.models import User
 
@@ -14,7 +15,8 @@ def app(tmp_path):
         'SECRET_KEY': 'test-secret-key',
         'SQLALCHEMY_DATABASE_URI': 'sqlite://',
         'UPLOAD_FOLDER': str(upload_dir),
-        'SESSION_TYPE': 'filesystem',
+        'SESSION_TYPE': 'cachelib',
+        'SESSION_CACHELIB': SimpleCache(),
     })
     with app.app_context():
         db.drop_all()

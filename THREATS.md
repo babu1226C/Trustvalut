@@ -13,11 +13,13 @@ Assets: confidential uploaded files, account credentials, active permission reco
 | Reusing a link after revoke (G2) | No bearer file URL is issued. Every request re-queries the active permission row. | `test_revocation_blocks_old_view_and_download_routes` |
 | Recipient changes another user's sharing (G4) | Share (`/documents/<id>/share`, `/access`), revoke, and delete routes call `can_manage()` and require owner or admin. | `test_non_owner_cannot_share_revoke_or_delete` |
 | Same-origin preview vs clickjacking | Global `X-Frame-Options: DENY` on all routes except `/documents/<id>/view`, which uses `X-Frame-Options: SAMEORIGIN` and `Content-Security-Policy: frame-ancestors 'self'`. | Verified in `app/main.py` `view_document()` and `app/__init__.py` `security_headers()`. |
-| Password reset token abuse | Reset tokens are `secrets.token_urlsafe(32)`, stored as SHA-256 hashes, single-use (`used_at`), expire in 30 minutes, and are sent only via email to registered accounts. | `test_forgot_and_reset_password_flow` |
-| View-only user downloads (G3) | Download route requires permission level exactly `download`; `view` is insufficient. | `test_view_permission_cannot_download` |
-| Unauthorized file type / oversized upload | Extension allowlist and Flask `MAX_CONTENT_LENGTH` (15 MB) limit. Files receive random server-side names. | `test_expanded_file_and_image_types_upload_and_share` (rejects `.exe`); `test_oversized_upload_is_rejected` (rejects > `MAX_CONTENT_LENGTH`) |
+| Password reset & email verification abuse | Tokens are `secrets.token_urlsafe(32)`, stored as SHA-256 hashes, single-use (`used_at`), expire in 30 minutes, and new accounts cannot sign in until verified. | `test_forgot_and_reset_password_flow`; `test_email_verification_required_for_new_registration` |
+| Brute-force auth attempts | Persistent DB-backed sliding-window rate limiter (`RateLimitAttempt`) on `/login`, `/register`, `/forgot-password`, and `/resend-verification` returning HTTP `429`. | `test_auth_endpoints_rate_limit_brute_force` |
+| View-only user downloads (G3) | Download route requires permission level exactly `download`; `view` is insufficient. View-only modal adds forensic watermarks, focus-blur, and print/copy deterrents. | `test_view_permission_cannot_download` |
+| Unauthorized file type / oversized / spoofed upload | Extension allowlist, Flask `MAX_CONTENT_LENGTH` (15 MB), and `_validate_file_magic()` magic-byte / executable-header inspection. | `test_expanded_file_and_image_types_upload_and_share` (rejects `.exe` and spoofed `MZ` `.png`/`.pdf`); `test_oversized_upload_is_rejected` |
 | Session theft / CSRF | HTTP-only, SameSite cookies; secure cookie flag for HTTPS; Flask-WTF CSRF protection on state-changing forms. | `test_csrf_protection_and_security_headers` (verifies `400` on missing CSRF token and `X-Frame-Options` / `X-Content-Type-Options`) |
-| Audit entry alteration or deletion (G5) | SHA-256 previous-hash chain; SQLite/PostgreSQL triggers reject UPDATE/DELETE; PostgreSQL advisory lock serializes chain appends. | `test_audit_chain_verifies_and_database_rejects_mutation`; `test_audit_trail_records_all_security_actions` |
+| Audit entry alteration or deletion (G5) | SHA-256 previous-hash chain; SQLite/PostgreSQL triggers reject UPDATE/DELETE; HMAC-SHA256 external anchor (`audit_anchor.jsonl` / optional `AUDIT_ANCHOR_URL`). | `test_audit_chain_verifies_and_database_rejects_mutation`; `test_audit_trail_records_all_security_actions`; `test_external_audit_anchor_detects_full_table_rewrite` |
+| Admin console & monitoring | Role-gated `/admin` console, `/admin/backup.json` metadata export, `/admin/audit/repair`, and `/health` JSON monitoring endpoint. | `test_health_and_admin_console_access_control` |
 | Malicious insider rewrites the whole database | Hash chain detects ordinary row edits but cannot defeat a database superuser rewriting all rows and hashes. | Production hardening: anchor chain head outside the database in independently controlled immutable storage; test restoration and verification. |
 | Public storage exposure | Random stored filename, private upload directory, no static route or public object URL. | Inspect deployment bucket/disk ACLs and try to access the storage path without the app session. |
 
@@ -36,9 +38,9 @@ The application appends audit records for registration, successful login, logout
 
 ## Known limitations and next hardening steps
 
-- Revocation prevents future server requests; it cannot recall downloaded or screenshotted content.
-- A hash chain without an external anchor cannot prove integrity against a database superuser capable of rewriting the full database. Anchor the chain head in a separately administered immutable service.
-- Add rate limiting, email verification, malware scanning, MIME/content sniffing, security headers, centralized monitoring, encrypted backups and periodic restore tests before production use.
+- Revocation prevents future server requests; it cannot recall downloaded or OS-screenshotted content.
+- `AUDIT_ANCHOR_URL` should be configured to an independently controlled immutable store in production so the external HMAC anchor does not rely on local container storage.
+- Add an antivirus/malware scanner (e.g., ClamAV) and centralized alerting before regulated production use.
 - Run the full security suite against the deployed URL and inspect actual cloud storage permissions before submission.
 
 ## Live deployment verification (`https://trustvalut-9aq8.onrender.com/`)

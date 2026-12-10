@@ -72,7 +72,21 @@
 - **What I did instead:** Removed the full user list from `share.html` and `access.html`, switched to manual recipient email input, and added a prefix-gated `/api/users/lookup` endpoint requiring at least 2 characters and capped at 5 non-admin matches.
 - **Commits:** [`1de006b`](https://github.com/babu1226C/Trustvalut/commit/1de006b), [`2271cca`](https://github.com/babu1226C/Trustvalut/commit/2271cca)
 
+### Entry 7 — 2026-12-10 — Render PostgreSQL driver URL & ephemeral uploads/SMTP (Deployment)
+- **What I asked for:** Deploy TrustVault to Render with PostgreSQL persistence and real password-reset / verification emails.
+- **What the tool produced:** `app/__init__.py` passed `DATABASE_URL` directly to SQLAlchemy (which defaults `postgresql://` to `psycopg2`, whereas `requirements.txt` installs `psycopg` v3), and `app/auth.py` only supported outbound SMTP (blocked on Render Free tier).
+- **What was wrong with it:** Render's `DATABASE_URL` failed without `+psycopg`, ephemeral container restarts wiped `instance/private_uploads`, and SMTP timed out on port `587`.
+- **What I did instead:** Added `_normalize_database_url()` in `app/__init__.py`, stored persistent file bytes in `Document.file_data` (`BYTEA` fallback in PostgreSQL), and added HTTPS email API support (`BREVO_API_KEY`, `RESEND_API_KEY`, `MAIL_WEBHOOK_URL`) in `app/auth.py`.
+- **Commits:** [`0ca3c1d`](https://github.com/babu1226C/Trustvalut/commit/0ca3c1d), [`747f8a0`](https://github.com/babu1226C/Trustvalut/commit/747f8a0), [`5ce089b`](https://github.com/babu1226C/Trustvalut/commit/5ce089b)
+
+### Entry 8 — 2026-12-10 — Chromium PDF iframe black-box & in-memory rate-limit reset (UI & Hardening)
+- **What I asked for:** Reliable in-app PDF previews on desktop/mobile and production-grade rate limiting, email verification, and audit anchoring.
+- **What the tool produced:** Chromium's native PDF `<iframe>` rendered a dark compositing rectangle in `#preview-modal`, and the first rate limiter used a per-process dict (`_RATE_BUCKETS`).
+- **What was wrong with it:** Per-process dicts reset on restart and aren't shared across workers, and native PDF iframes fail on mobile Chrome.
+- **What I did instead:** Replaced PDF iframe rendering with PDF.js `<canvas>` + view-only forensic watermarks (`29914ee`), replaced `_RATE_BUCKETS` with DB-backed `RateLimitAttempt`, added magic-byte validation (`_validate_file_magic`), HMAC external audit anchoring (`audit.py`), and `/admin` + `/health`.
+- **Commits:** [`29914ee`](https://github.com/babu1226C/Trustvalut/commit/29914ee), [`e765db6`](https://github.com/babu1226C/Trustvalut/commit/e765db6), [`42d1622`](https://github.com/babu1226C/Trustvalut/commit/42d1622), [`48adb87`](https://github.com/babu1226C/Trustvalut/commit/48adb87)
+
 ## Final reflection
 - Server-side authorization (`can_manage()`, `active_permission()`, and route-level `view` vs `download` enforcement) is isolated in `app/main.py` and verified directly against Flask endpoints without relying on UI state.
-- Audit log immutability is enforced both by canonical SHA-256 hash chaining (`app/audit.py`) and database `BEFORE UPDATE` / `BEFORE DELETE` triggers (`app/__init__.py`).
-- Remaining production considerations: external hash-chain anchoring against database-superuser tampering, rate limiting on auth endpoints, and deploying with `SESSION_COOKIE_SECURE=true` over HTTPS.
+- Auth hardening now includes DB-backed sliding-window rate limiting (`RateLimitAttempt`), mandatory email verification for new registrations, and magic-byte upload inspection.
+- Audit log immutability combines canonical SHA-256 hash chaining (`app/audit.py`), database `BEFORE UPDATE` / `BEFORE DELETE` triggers (`app/__init__.py`), and HMAC-SHA256 external anchoring (`audit_anchor.jsonl` / `AUDIT_ANCHOR_URL`).
