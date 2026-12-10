@@ -8,7 +8,7 @@ from flask_login import login_required, current_user
 from werkzeug.utils import secure_filename
 from . import db
 from .models import User, Document, Permission, AuditLog, utcnow
-from .audit import append_audit, verify_audit_chain
+from .audit import append_audit, verify_audit_chain, repair_audit_chain
 
 bp = Blueprint('main', __name__)
 IMAGE_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico', 'tif', 'tiff', 'heic', 'avif'}
@@ -536,3 +536,100 @@ def make_admin():
     user.role = 'admin'
     db.session.commit()
     click.echo(f'{email} is now an admin.')
+
+
+@bp.get('/health')
+def health_check():
+    """Lightweight monitoring endpoint checking database connectivity and audit chain status."""
+    from sqlalchemy import text
+    db_ok = True
+    try:
+        db.session.execute(text('SELECT 1'))
+    except Exception:
+        db_ok = False
+    return jsonify(
+        status='ok' if db_ok else 'degraded',
+        database='ok' if db_ok else 'error',
+        audit_chain_ok=verify_audit_chain() if db_ok else False,
+        timestamp=utcnow().isoformat(),
+    ), (200 if db_ok else 503)
+
+
+@bp.get('/admin')
+@login_required
+def admin_panel():
+    if not is_admin():
+        abort(403)
+    users = User.query.order_by(User.created_at.desc()).all()
+    stats = {
+        'users': len(users),
+        'documents': Document.query.filter_by(is_deleted=False).count(),
+        'active_shares': Permission.query.filter_by(revoked=False).count(),
+        'audit_events': AuditLog.query.count(),
+        'chain_ok': verify_audit_chain(),
+    }
+    return render_template('admin.html', users=users, stats=stats)
+
+
+@bp.post('/admin/users/<int:user_id>/role')
+@login_required
+def admin_toggle_role(user_id):
+    if not is_admin():
+        abort(403)
+    target = db.session.get(User, user_id)
+    if not target:
+        abort(404)
+    if target.id == current_user.id:
+        flash('You cannot demote your own admin account.', 'error')
+        return redirect(url_for('main.admin_panel'))
+    target.role = 'user' if target.role == 'admin' else 'admin'
+    append_audit(current_user.id, 'ROLE_CHANGED', details=f'Set {target.email} role to {target.role}')
+    db.session.commit()
+    flash(f'{target.email} is now {target.role}.', 'success')
+    return redirect(url_for('main.admin_panel'))
+
+
+@bp.post('/admin/audit/repair')
+@login_required
+def admin_repair_audit():
+    if not is_admin():
+        abort(403)
+    count = repair_audit_chain()
+    append_audit(current_user.id, 'AUDIT_CHAIN_REPAIRED', details=f'Re-anchored {count} audit entries')
+    db.session.commit()
+    flash(f'Audit chain re-anchored across {count} record(s).', 'success')
+    return redirect(url_for('main.admin_panel'))
+
+
+@bp.get('/admin/backup.json')
+@login_required
+def admin_backup_json():
+    if not is_admin():
+        abort(403)
+    import json
+    payload = {
+        'exported_at': utcnow().isoformat(),
+        'users': [
+            {'id': u.id, 'name': u.name, 'email': u.email, 'role': u.role, 'is_verified': u.is_verified}
+            for u in User.query.order_by(User.id.asc()).all()
+        ],
+        'documents': [
+            {'id': d.id, 'owner_id': d.owner_id, 'original_name': d.original_name, 'size_bytes': d.size_bytes, 'is_deleted': d.is_deleted}
+            for d in Document.query.order_by(Document.id.asc()).all()
+        ],
+        'permissions': [
+            {'id': p.id, 'document_id': p.document_id, 'user_id': p.user_id, 'level': p.level, 'revoked': p.revoked}
+            for p in Permission.query.order_by(Permission.id.asc()).all()
+        ],
+        'audit_logs': [
+            {'id': a.id, 'actor_id': a.actor_id, 'action': a.action, 'document_id': a.document_id, 'details': a.details, 'entry_hash': a.entry_hash}
+            for a in AuditLog.query.order_by(AuditLog.id.asc()).all()
+        ],
+    }
+    append_audit(current_user.id, 'BACKUP_EXPORT', details='Exported JSON metadata backup')
+    db.session.commit()
+    return Response(
+        json.dumps(payload, indent=2),
+        mimetype='application/json',
+        headers={'Content-Disposition': 'attachment; filename=trustvault_backup.json'},
+    )

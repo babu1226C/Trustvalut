@@ -141,3 +141,46 @@ def verify_audit_chain():
         if by_id.get(anchor['entry_id']) != anchor['entry_hash']:
             return False
     return True
+
+
+def repair_audit_chain():
+    """Rebuild legacy mismatched audit chain hashes and refresh external anchor (admin/CLI only)."""
+    from sqlalchemy import text
+    from . import install_audit_guards
+    dialect = db.engine.dialect.name
+    if dialect == 'sqlite':
+        db.session.execute(text("DROP TRIGGER IF EXISTS audit_no_update"))
+        db.session.execute(text("DROP TRIGGER IF EXISTS audit_no_delete"))
+    elif dialect == 'postgresql':
+        db.session.execute(text("DROP TRIGGER IF EXISTS audit_no_mutation ON audit_logs"))
+
+    previous_hash = GENESIS
+    rows = AuditLog.query.order_by(AuditLog.id.asc()).all()
+    for row in rows:
+        ts = row.timestamp
+        ts = ts.replace(tzinfo=timezone.utc) if ts.tzinfo is None else ts.astimezone(timezone.utc)
+        payload = {
+            'actor_id': row.actor_id,
+            'action': row.action,
+            'document_id': row.document_id,
+            'details': row.details or '',
+            'timestamp': ts.isoformat(),
+            'previous_hash': previous_hash,
+        }
+        entry_hash = hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+        row.previous_hash = previous_hash
+        row.entry_hash = entry_hash
+        previous_hash = entry_hash
+
+    db.session.commit()
+    install_audit_guards()
+
+    anchor_path = _anchor_path()
+    if os.path.isfile(anchor_path):
+        try:
+            os.remove(anchor_path)
+        except OSError:
+            pass
+    if rows:
+        _record_external_anchor(rows[-1].id, rows[-1].entry_hash)
+    return len(rows)

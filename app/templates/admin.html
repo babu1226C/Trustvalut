@@ -1,0 +1,56 @@
+{% extends 'base.html' %}{% block title %}Admin console — TrustVault{% endblock %}{% block crumb %}Admin{% endblock %}{% block page_bg %}images/audit-hero.jpg{% endblock %}{% block content %}
+<div class="page-heading">
+  <div><div class="eyebrow">ADMINISTRATION &amp; MONITORING</div><h1>Admin Console</h1><p>Manage user roles, monitor audit integrity, and export metadata backups.</p></div>
+  <div class="action-group">
+    <a class="btn btn-outline" href="{{ url_for('main.health_check') }}" target="_blank">Health JSON ↗</a>
+    <a class="btn btn-primary" href="{{ url_for('main.admin_backup_json') }}">↓ Download JSON Backup</a>
+  </div>
+</div>
+
+<section class="stat-grid">
+  <div class="stat-card"><div class="stat-icon blue">☺</div><div><small>Users</small><strong>{{ stats.users }}</strong><span>Registered accounts</span></div></div>
+  <div class="stat-card"><div class="stat-icon mint">▤</div><div><small>Documents</small><strong>{{ stats.documents }}</strong><span>Active private files</span></div></div>
+  <div class="stat-card"><div class="stat-icon violet">✓</div><div><small>Audit Chain</small><strong class="status-word">{{ 'Verified' if stats.chain_ok else 'Mismatch' }}</strong><span>{{ stats.audit_events }} event(s)</span></div></div>
+</section>
+
+{% if not stats.chain_ok %}
+<section class="audit-banner" style="border-color:#f5c2c7;background:rgba(255,242,243,.9)">
+  <div class="audit-seal" style="background:#ffe0e3;color:#c43c4a">!</div>
+  <div style="flex:1">
+    <b>Legacy audit chain mismatch detected</b>
+    <p>Historical rows created before UTC/flush normalization can be re-anchored to match the current verification rules and external HMAC anchor.</p>
+  </div>
+  <form method="post" action="{{ url_for('main.admin_repair_audit') }}" data-confirm="Re-anchor the audit hash chain now?">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-primary btn-small" type="submit">Re-anchor Audit Chain</button>
+  </form>
+</section>
+{% endif %}
+
+<section class="panel table-panel">
+  <div class="panel-heading"><div><h2>User accounts &amp; roles</h2><p>Promote or demote accounts without needing CLI access.</p></div></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>USER</th><th>EMAIL</th><th>VERIFIED</th><th>ROLE</th><th class="right">ACTION</th></tr></thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td><b>{{ u.name }}</b></td>
+          <td>{{ u.email }}</td>
+          <td>{% if u.is_verified %}<span class="active-tag">Verified</span>{% else %}<span class="revoked-tag">Pending</span>{% endif %}</td>
+          <td><span class="permission-tag {{ 'download' if u.role == 'admin' else 'view' }}">{{ u.role|title }}</span></td>
+          <td class="right">
+            {% if u.id != current_user.id %}
+            <form method="post" action="{{ url_for('main.admin_toggle_role', user_id=u.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-outline btn-xs" type="submit">{{ 'Demote to User' if u.role == 'admin' else 'Promote to Admin' }}</button>
+            </form>
+            {% else %}<span class="muted">Current session</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

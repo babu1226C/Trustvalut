@@ -13,8 +13,8 @@
       } catch(e) {}
     })();
   </script>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261210h') }}">
-  <script defer src="{{ url_for('static', filename='js/app.js', v='20261210h') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='20261210i') }}">
+  <script defer src="{{ url_for('static', filename='js/app.js', v='20261210i') }}"></script>
 </head>
 <body>
 {% set active_page_bg %}{% block page_bg %}images/auth-stage-bg.jpg{% endblock %}{% endset %}
@@ -29,6 +29,7 @@
       <a class="{{ 'active' if request.endpoint == 'main.shared' else '' }}" href="{{ url_for('main.shared') }}">Shared With Me</a>
       <a class="{{ 'active' if request.endpoint in ['main.manage_access', 'main.share'] else '' }}" href="{{ url_for('main.manage_access') }}">Manage Access</a>
       <a class="{{ 'active' if request.endpoint == 'main.audit' else '' }}" href="{{ url_for('main.audit') }}">Audit Logs</a>
+      {% if current_user.role == 'admin' %}<a class="{{ 'active' if request.endpoint == 'main.admin_panel' else '' }}" href="{{ url_for('main.admin_panel') }}">Admin</a>{% endif %}
     </nav>
     <div class="workspace-nav-right">
       <button type="button" class="theme-toggle nav-icon-btn" data-theme-toggle aria-label="Toggle color theme" title="Toggle dark/light theme">◐</button>

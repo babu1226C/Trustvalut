@@ -364,6 +364,10 @@ html.js-landing-tabs .cta-band[data-landing-view].active{display:flex;margin-top
 .modal-body.blur-shield>*:not(.modal-watermark){filter:blur(16px);transition:filter .15s ease}
 @media print{#preview-modal{display:none!important}}
 
+/* Improved public footer contrast */
+.public-footer{background:rgba(255,255,255,.84);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#3c4b66;font-weight:600;border-top-color:rgba(216,226,244,.8)}
+[data-theme="dark"] .public-footer{background:rgba(11,18,34,.84);color:#c4d2eb;border-top-color:rgba(98,148,235,.22)}
+
 
 
 

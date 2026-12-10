@@ -447,3 +447,35 @@ def test_external_audit_anchor_detects_full_table_rewrite(client, helpers):
         db.session.execute(text("DELETE FROM audit_logs"))
         db.session.commit()
         assert verify_audit_chain() is False
+
+
+def test_health_and_admin_console_access_control(client, helpers):
+    health = client.get('/health')
+    assert health.status_code == 200
+    assert health.get_json()['status'] == 'ok'
+
+    # Regular user cannot access /admin or backup
+    helpers['login'](client, 'owner@example.test', 'OwnerPassword123!')
+    assert client.get('/admin').status_code == 403
+    assert client.get('/admin/backup.json').status_code == 403
+
+    # Promote owner to admin and verify /admin + backup + repair
+    with client.application.app_context():
+        from app.models import User
+        u = User.query.filter_by(email='owner@example.test').first()
+        u.role = 'admin'
+        db.session.commit()
+
+    admin_page = client.get('/admin')
+    assert admin_page.status_code == 200
+    assert b'Admin Console' in admin_page.data
+
+    backup = client.get('/admin/backup.json')
+    assert backup.status_code == 200
+    assert b'owner@example.test' in backup.data
+
+    repair = client.post('/admin/audit/repair', follow_redirects=True)
+    assert repair.status_code == 200
+    assert b'Audit chain re-anchored' in repair.data
+    with client.application.app_context():
+        assert verify_audit_chain() is True

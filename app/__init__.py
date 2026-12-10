@@ -68,6 +68,12 @@ def create_app(test_config=None):
             db.create_all()
             ensure_schema_columns()
             install_audit_guards()
+        admin_email = os.getenv('ADMIN_EMAIL', '').strip().lower()
+        if admin_email:
+            admin_user = models.User.query.filter_by(email=admin_email).first()
+            if admin_user and admin_user.role != 'admin':
+                admin_user.role = 'admin'
+                db.session.commit()
 
     @app.after_request
     def security_headers(response):
