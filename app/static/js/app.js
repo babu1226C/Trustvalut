@@ -262,6 +262,59 @@ document.addEventListener('DOMContentLoaded', () => {
     modal.hidden = true;
     if (modalBody) modalBody.innerHTML = '';
   };
+  let pdfJsPromise = null;
+  const loadPdfJs = () => {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if (pdfJsPromise) return pdfJsPromise;
+    pdfJsPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+      s.onload = () => {
+        if (window.pdfjsLib) {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          resolve(window.pdfjsLib);
+        } else {
+          reject(new Error('pdfjsLib unavailable'));
+        }
+      };
+      s.onerror = () => reject(new Error('Failed to load PDF.js'));
+      document.head.appendChild(s);
+    });
+    return pdfJsPromise;
+  };
+
+  const renderPdfPreview = async (url, name) => {
+    modalBody.innerHTML = '<div class="empty-inline"><b>Loading PDF preview...</b></div>';
+    try {
+      const pdfjs = await loadPdfJs();
+      const resp = await fetch(url, { credentials: 'same-origin' });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const buf = await resp.arrayBuffer();
+      const pdf = await pdfjs.getDocument({ data: buf }).promise;
+      modalBody.innerHTML = '';
+      const targetWidth = Math.max(280, Math.min(860, modalBody.clientWidth - 28));
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum += 1) {
+        const page = await pdf.getPage(pageNum);
+        const baseViewport = page.getViewport({ scale: 1 });
+        const scale = targetWidth / baseViewport.width;
+        const viewport = page.getViewport({ scale });
+        const canvas = document.createElement('canvas');
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(viewport.width * dpr);
+        canvas.height = Math.floor(viewport.height * dpr);
+        canvas.style.width = `${Math.floor(viewport.width)}px`;
+        canvas.style.height = `${Math.floor(viewport.height)}px`;
+        canvas.className = 'pdf-page-canvas';
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        modalBody.appendChild(canvas);
+        await page.render({ canvasContext: ctx, viewport }).promise;
+      }
+    } catch (err) {
+      modalBody.innerHTML = `<iframe src="${url}" title="${name}"></iframe>`;
+    }
+  };
+
   document.querySelectorAll('[data-preview-url]').forEach(btn => {
     btn.addEventListener('click', () => {
       if (!modal || !modalBody) return;
@@ -279,6 +332,8 @@ document.addEventListener('DOMContentLoaded', () => {
           modalBody.innerHTML = `<div class="empty-inline"><b>Preview unavailable</b><p style="margin:8px 0 0">This file is no longer available on the server. Please ask the owner to re-upload it.</p></div>`;
         });
         modalBody.appendChild(img);
+      } else if (ext === 'pdf') {
+        renderPdfPreview(url, name);
       } else {
         modalBody.innerHTML = `<iframe src="${url}" title="${name}"></iframe>`;
       }
